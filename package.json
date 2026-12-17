@@ -12,7 +12,7 @@
     "web": "npm run build && node server/cli.js",
     "start": "npm run build && electron .",
     "electron:dev": "LARPIFY_DEV=1 electron .",
-    "dist:win": "npm run build && npx --yes electron-builder@25 --win"
+    "dist:win": "npm run build && npx --yes electron-builder@25 --win --publish never"
   },
   "dependencies": {
     "express": "^4.21.2",
