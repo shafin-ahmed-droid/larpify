@@ -17,12 +17,13 @@ import {
   X,
 } from 'lucide-react';
 import { CoverArt } from './Artwork';
+import { usePlaybackTime } from '../hooks/useAudioPlayer';
 import { formatTime } from '../utils/format';
 
 export function PlayerBar({
   currentTrack,
   isPlaying,
-  currentTime,
+  timeStore,
   duration,
   playbackError,
   volume,
@@ -48,6 +49,7 @@ export function PlayerBar({
   onDismissError,
   onRescan,
 }) {
+  const currentTime = usePlaybackTime(timeStore);
   const [hoverTime, setHoverTime] = useState(null);
   const progress = duration > 0 ? Math.min(100, (currentTime / duration) * 100) : 0;
 

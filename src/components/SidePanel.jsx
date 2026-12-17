@@ -14,16 +14,18 @@ import {
   X,
 } from 'lucide-react';
 import { CoverArt } from './Artwork';
+import { usePlaybackTime } from '../hooks/useAudioPlayer';
 import { api } from '../utils/api';
 import { formatTime, formatTotalDuration } from '../utils/format';
 
 export function LyricsBody({
   track,
-  currentTime,
+  timeStore,
   onSeek,
   compact = false,
   overlayDark = false,
 }) {
+  const currentTime = usePlaybackTime(timeStore);
   const [lyricsData, setLyricsData] = useState(null);
   const [loading, setLoading] = useState(false);
   const [editing, setEditing] = useState(false);
@@ -540,7 +542,7 @@ export function SidePanel({
   currentTrack,
   isPlaying,
   playbackError,
-  currentTime,
+  timeStore,
   onSeek,
   manualQueue,
   upcomingContext,
@@ -625,7 +627,7 @@ export function SidePanel({
       ) : (
         <LyricsBody
           track={currentTrack}
-          currentTime={currentTime}
+          timeStore={timeStore}
           onSeek={onSeek}
           compact
         />

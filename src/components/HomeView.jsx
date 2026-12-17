@@ -123,7 +123,7 @@ export function HomeView({
         }}
       />
 
-      <div className="relative px-6 sm:px-7 pt-6 space-y-9 max-w-[1600px] mx-auto">
+      <div className="relative px-4 sm:px-7 pt-5 sm:pt-6 space-y-7 sm:space-y-9 max-w-[1600px] mx-auto">
         {/* Greeting Header */}
         <div className="flex items-end justify-between gap-4">
           <div>
@@ -145,7 +145,7 @@ export function HomeView({
 
         {/* Featured Spotlight Hero */}
         {featuredAlbum && (
-          <section className="relative overflow-hidden rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface-subtle)] p-5 sm:p-6 flex flex-col sm:flex-row items-start sm:items-center gap-6">
+          <section className="relative overflow-hidden rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface-subtle)] p-4 sm:p-6 flex flex-row items-center gap-4 sm:gap-6">
             {featuredAlbum.coverId && coverUrl(featuredAlbum.coverId) && (
               <div
                 className="absolute inset-0 opacity-20 blur-3xl scale-125 pointer-events-none"
@@ -167,23 +167,23 @@ export function HomeView({
             <button
               onClick={() => onOpenAlbum(featuredAlbum.id)}
               aria-label={`Open featured album ${featuredAlbum.title}`}
-              className="relative group shrink-0 rounded-xl overflow-hidden shadow-[0_18px_45px_rgba(0,0,0,0.45)] ring-1 ring-[var(--border-strong)]"
+              className="relative group shrink-0 rounded-xl overflow-hidden shadow-[0_14px_36px_rgba(0,0,0,0.45)] ring-1 ring-[var(--border-strong)]"
             >
               <CoverArt
                 coverId={featuredAlbum.coverId}
                 alt={featuredAlbum.title}
-                className="w-36 h-36 sm:w-44 sm:h-44 rounded-xl"
-                iconSize={42}
+                className="w-24 h-24 sm:w-44 sm:h-44 rounded-xl"
+                iconSize={34}
               />
             </button>
 
             <div className="relative flex-1 min-w-0">
-              <div className="flex flex-wrap items-center gap-2 mb-2">
-                <span className="text-[10.5px] font-semibold uppercase tracking-[0.12em] text-[var(--accent)]">
-                  {recentTracks.length > 0 ? 'Continue Listening' : 'Featured in Library'}
+              <div className="flex flex-wrap items-center gap-2 mb-1 sm:mb-2">
+                <span className="text-[10px] sm:text-[10.5px] font-semibold uppercase tracking-[0.12em] text-[var(--accent)]">
+                  {recentTracks.length > 0 ? 'Continue Listening' : 'Featured'}
                 </span>
                 {featuredSampleTrack?.codec && (
-                  <span className="text-[10.5px] font-mono-num text-[var(--text-secondary)] px-2 py-0.5 rounded-full bg-[var(--bg-surface)] border border-[var(--border-subtle)]">
+                  <span className="hidden sm:inline-block text-[10.5px] font-mono-num text-[var(--text-secondary)] px-2 py-0.5 rounded-full bg-[var(--bg-surface)] border border-[var(--border-subtle)]">
                     {formatAudioSpec(featuredSampleTrack)}
                   </span>
                 )}
@@ -193,48 +193,48 @@ export function HomeView({
                 onClick={() => onOpenAlbum(featuredAlbum.id)}
                 className="text-left block group max-w-full"
               >
-                <h2 className="text-2xl sm:text-3xl font-semibold tracking-[-0.025em] text-[var(--text-primary)] group-hover:underline underline-offset-4 truncate">
+                <h2 className="text-lg sm:text-3xl font-semibold tracking-[-0.025em] text-[var(--text-primary)] group-hover:underline underline-offset-4 truncate">
                   {featuredAlbum.title}
                 </h2>
               </button>
-              <p className="text-[15px] text-[var(--text-secondary)] mt-1 flex flex-wrap items-center gap-1.5">
+              <p className="text-[13px] sm:text-[15px] text-[var(--text-secondary)] mt-0.5 sm:mt-1 flex flex-wrap items-center gap-1.5 truncate">
                 {featuredAlbum.artistId && onOpenArtist ? (
                   <button
                     type="button"
                     onClick={() => onOpenArtist(featuredAlbum.artistId)}
-                    className="hover:text-[var(--text-primary)] hover:underline font-medium"
+                    className="hover:text-[var(--text-primary)] hover:underline font-medium truncate"
                   >
                     {featuredAlbum.artist}
                   </button>
                 ) : (
-                  <span>{featuredAlbum.artist}</span>
+                  <span className="truncate">{featuredAlbum.artist}</span>
                 )}
-                {featuredAlbum.year ? <span>· {featuredAlbum.year}</span> : null}
-                <span className="text-[var(--text-muted)] font-mono-num text-[13px]">
+                {featuredAlbum.year ? <span className="hidden sm:inline">· {featuredAlbum.year}</span> : null}
+                <span className="hidden sm:inline text-[var(--text-muted)] font-mono-num text-[13px]">
                   · {featuredAlbum.trackIds.length}{' '}
                   {featuredAlbum.trackIds.length === 1 ? 'track' : 'tracks'} ·{' '}
                   {formatTotalDuration(featuredAlbum.duration)}
                 </span>
               </p>
 
-              <div className="mt-5 flex flex-wrap items-center gap-2">
+              <div className="mt-3 sm:mt-5 flex items-center gap-2">
                 <button
                   onClick={() => onPlayAlbum(featuredAlbum.id, false)}
-                  className="h-9 px-4 sm:px-5 rounded-full btn-primary font-semibold text-[13px] flex items-center gap-1.5 shadow-md whitespace-nowrap"
+                  className="h-8 sm:h-9 px-3.5 sm:px-5 rounded-full btn-primary font-semibold text-[12.5px] sm:text-[13px] flex items-center gap-1.5 shadow-md whitespace-nowrap"
                 >
-                  <Play size={14} fill="currentColor" />
+                  <Play size={13} fill="currentColor" />
                   <span>Play</span>
                 </button>
                 <button
                   onClick={() => onPlayAlbum(featuredAlbum.id, true)}
-                  className="h-9 px-3.5 sm:px-4 rounded-full bg-[var(--bg-surface)] hover:bg-[var(--bg-surface-hover)] border border-[var(--border-subtle)] text-[var(--text-primary)] text-[13px] font-medium flex items-center gap-1.5 transition-colors whitespace-nowrap"
+                  className="h-8 sm:h-9 px-3 sm:px-4 rounded-full bg-[var(--bg-surface)] hover:bg-[var(--bg-surface-hover)] border border-[var(--border-subtle)] text-[var(--text-primary)] text-[12.5px] sm:text-[13px] font-medium flex items-center gap-1.5 transition-colors whitespace-nowrap"
                 >
-                  <Shuffle size={14} />
+                  <Shuffle size={13} />
                   <span>Shuffle</span>
                 </button>
                 <button
                   onClick={() => onOpenAlbum(featuredAlbum.id)}
-                  className="h-9 px-3.5 rounded-full text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-surface)] text-[13px] font-medium transition-colors whitespace-nowrap"
+                  className="hidden sm:inline-flex items-center h-9 px-3.5 rounded-full text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-surface)] text-[13px] font-medium transition-colors whitespace-nowrap"
                 >
                   Open Album
                 </button>
@@ -246,14 +246,14 @@ export function HomeView({
         {/* Quick Picks */}
         {quickCards.length > 0 && (
           <section>
-            <h2 className="text-[17px] font-semibold tracking-tight text-[var(--text-primary)] mb-3.5">
+            <h2 className="text-[16px] sm:text-[17px] font-semibold tracking-tight text-[var(--text-primary)] mb-3">
               Quick Picks
             </h2>
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+            <div className="grid grid-cols-2 lg:grid-cols-3 gap-2.5 sm:gap-3">
               {quickCards.map((card) => (
                 <div
                   key={card.key}
-                  className="group relative flex items-center p-2 rounded-xl bg-[var(--bg-surface)] hover:bg-[var(--bg-surface-hover)] border border-[var(--border-subtle)] transition-colors overflow-hidden"
+                  className="group relative flex items-center p-1.5 sm:p-2 rounded-xl bg-[var(--bg-surface)] hover:bg-[var(--bg-surface-hover)] border border-[var(--border-subtle)] transition-colors overflow-hidden"
                 >
                   <button
                     type="button"
@@ -263,28 +263,28 @@ export function HomeView({
                         : onOpenAlbum(card.item.id)
                     }
                     aria-label={`Open ${card.title}`}
-                    className="flex items-center gap-3.5 min-w-0 flex-1 text-left pr-10"
+                    className="flex items-center gap-2.5 sm:gap-3.5 min-w-0 flex-1 text-left sm:pr-10"
                   >
                     {card.type === 'playlist' ? (
                       <PlaylistCover
                         playlist={card.item}
                         trackMap={trackMap}
-                        className="w-14 h-14 rounded-lg"
-                        iconSize={20}
+                        className="w-11 h-11 sm:w-14 sm:h-14 rounded-lg"
+                        iconSize={18}
                       />
                     ) : (
                       <CoverArt
                         coverId={card.item.coverId}
                         alt={card.title}
-                        className="w-14 h-14 rounded-lg"
-                        iconSize={20}
+                        className="w-11 h-11 sm:w-14 sm:h-14 rounded-lg"
+                        iconSize={18}
                       />
                     )}
                     <div className="min-w-0 flex-1">
-                      <div className="text-[14px] font-medium text-[var(--text-primary)] truncate">
+                      <div className="text-[13px] sm:text-[14px] font-medium text-[var(--text-primary)] truncate">
                         {card.title}
                       </div>
-                      <div className="text-[12px] text-[var(--text-muted)] truncate">
+                      <div className="text-[11px] sm:text-[12px] text-[var(--text-muted)] truncate">
                         {card.subtitle}
                       </div>
                     </div>
@@ -296,7 +296,7 @@ export function HomeView({
                       else onPlayAlbum(card.item.id, false);
                     }}
                     aria-label={`Play ${card.title}`}
-                    className="absolute right-3 w-9 h-9 rounded-full btn-primary shadow-lg flex items-center justify-center opacity-0 translate-y-1 group-hover:opacity-100 group-hover:translate-y-0 focus-visible:opacity-100 focus-visible:translate-y-0 transition-all hover:scale-105"
+                    className="hidden sm:flex absolute right-3 w-9 h-9 rounded-full btn-primary shadow-lg items-center justify-center opacity-0 translate-y-1 group-hover:opacity-100 group-hover:translate-y-0 focus-visible:opacity-100 focus-visible:translate-y-0 transition-all hover:scale-105"
                   >
                     <Play size={15} fill="currentColor" className="ml-0.5" />
                   </button>

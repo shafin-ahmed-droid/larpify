@@ -21,15 +21,46 @@ function describeMediaError(code) {
   }
 }
 
+/**
+ * Subscribe only progress/lyrics components to frequent currentTime ticks,
+ * keeping App, HomeView, SongsView, and TrackTable free of 4x/sec re-renders.
+ */
+export function usePlaybackTime(timeStore) {
+  const [time, setTime] = useState(() => timeStore.get());
+  useEffect(() => {
+    setTime(timeStore.get());
+    return timeStore.subscribe(setTime);
+  }, [timeStore]);
+  return time;
+}
+
 export function useAudioPlayer({ onPlayed } = {}) {
   const audioRef = useRef(null);
   const activeFilePathRef = useRef(null);
   const pendingSeekRef = useRef(null);
   const endingGuardRef = useRef(false);
 
+  // Isolated lightweight time store so timeupdate never re-renders the whole app
+  const currentTimeRef = useRef(0);
+  const timeListenersRef = useRef(new Set());
+  const timeStore = useMemo(
+    () => ({
+      get: () => currentTimeRef.current,
+      set: (val) => {
+        if (Math.abs(currentTimeRef.current - val) < 0.05 && val !== 0) return;
+        currentTimeRef.current = val;
+        timeListenersRef.current.forEach((fn) => fn(val));
+      },
+      subscribe: (fn) => {
+        timeListenersRef.current.add(fn);
+        return () => timeListenersRef.current.delete(fn);
+      },
+    }),
+    []
+  );
+
   const [currentTrack, setCurrentTrack] = useState(null);
   const [isPlaying, setIsPlaying] = useState(false);
-  const [currentTime, setCurrentTime] = useState(0);
   const [duration, setDuration] = useState(0);
   const [playbackError, setPlaybackError] = useState(null); // { trackId, title, filePath, message }
   const [volume, setVolumeState] = useState(() => {
@@ -46,7 +77,6 @@ export function useAudioPlayer({ onPlayed } = {}) {
   const [contextName, setContextName] = useState('');
   const [historyStack, setHistoryStack] = useState([]);
 
-  // Keep latest values in refs for event callbacks without stale closures
   const stateRef = useRef({});
   stateRef.current = {
     currentTrack,
@@ -58,10 +88,9 @@ export function useAudioPlayer({ onPlayed } = {}) {
     isPlaying,
   };
 
-  // Initialize single persistent <audio> element
   useEffect(() => {
     const audio = new Audio();
-    audio.preload = 'metadata';
+    audio.preload = 'auto';
     audio.volume = volume;
     audioRef.current = audio;
 
@@ -90,7 +119,7 @@ export function useAudioPlayer({ onPlayed } = {}) {
             trackId: track.id,
             title: track.title,
             filePath: track.filePath,
-            message: 'Browser blocked automatic playback. Press Play to start.',
+            message: 'Playback was blocked. Tap Play to start.',
           });
         }
       });
@@ -109,7 +138,7 @@ export function useAudioPlayer({ onPlayed } = {}) {
       endingGuardRef.current = false;
       setPlaybackError(null);
       setCurrentTrack(track);
-      setCurrentTime(0);
+      timeStore.set(0);
       setDuration(track.duration || 0);
 
       const startSec = track.cueStart != null ? track.cueStart : 0;
@@ -125,7 +154,6 @@ export function useAudioPlayer({ onPlayed } = {}) {
         activeFilePathRef.current = track.filePath;
         pendingSeekRef.current = startSec > 0 ? startSec : null;
         audio.src = buildStreamUrl(track.id);
-        audio.load();
         handlePlayPromise(audio.play(), track);
       }
 
@@ -136,7 +164,7 @@ export function useAudioPlayer({ onPlayed } = {}) {
           .catch(() => {});
       }
     },
-    [onPlayed, handlePlayPromise]
+    [onPlayed, handlePlayPromise, timeStore]
   );
 
   const retryCurrentTrack = useCallback(() => {
@@ -234,7 +262,7 @@ export function useAudioPlayer({ onPlayed } = {}) {
     const elapsed = audio.currentTime - startSec;
     if (elapsed > 3) {
       audio.currentTime = startSec;
-      setCurrentTime(0);
+      timeStore.set(0);
       return;
     }
 
@@ -256,11 +284,10 @@ export function useAudioPlayer({ onPlayed } = {}) {
       loadAndPlayTrack(ctx[idx - 1], { pushBackHistory: false });
     } else {
       audio.currentTime = startSec;
-      setCurrentTime(0);
+      timeStore.set(0);
     }
-  }, [historyStack, loadAndPlayTrack]);
+  }, [historyStack, loadAndPlayTrack, timeStore]);
 
-  // Attach audio events
   useEffect(() => {
     const audio = audioRef.current;
     if (!audio) return;
@@ -281,7 +308,7 @@ export function useAudioPlayer({ onPlayed } = {}) {
       if (!cur) return;
       const baseStart = cur.cueStart ?? 0;
       const relTime = Math.max(0, audio.currentTime - baseStart);
-      setCurrentTime(relTime);
+      timeStore.set(relTime);
 
       if (cur.cueEnd != null && !endingGuardRef.current) {
         if (audio.currentTime >= cur.cueEnd - 0.12) {
@@ -348,9 +375,8 @@ export function useAudioPlayer({ onPlayed } = {}) {
       audio.removeEventListener('pause', handlePause);
       audio.removeEventListener('error', handleError);
     };
-  }, [next]);
+  }, [next, timeStore]);
 
-  // Media Session API for OS media keys & MPRIS
   useEffect(() => {
     if (!('mediaSession' in navigator) || !currentTrack) return;
     const art = coverUrl(currentTrack.coverId);
@@ -381,16 +407,19 @@ export function useAudioPlayer({ onPlayed } = {}) {
     }
   }, [playbackError, retryCurrentTrack, handlePlayPromise]);
 
-  const seek = useCallback((seconds) => {
-    const audio = audioRef.current;
-    const cur = stateRef.current.currentTrack;
-    if (!audio || !cur) return;
-    const baseStart = cur.cueStart ?? 0;
-    const maxDur = cur.duration || audio.duration || 0;
-    const clamped = Math.max(0, Math.min(seconds, maxDur));
-    audio.currentTime = baseStart + clamped;
-    setCurrentTime(clamped);
-  }, []);
+  const seek = useCallback(
+    (seconds) => {
+      const audio = audioRef.current;
+      const cur = stateRef.current.currentTrack;
+      if (!audio || !cur) return;
+      const baseStart = cur.cueStart ?? 0;
+      const maxDur = cur.duration || audio.duration || 0;
+      const clamped = Math.max(0, Math.min(seconds, maxDur));
+      audio.currentTime = baseStart + clamped;
+      timeStore.set(clamped);
+    },
+    [timeStore]
+  );
 
   const setVolume = useCallback((val) => {
     const clamped = Math.min(1, Math.max(0, val));
@@ -490,7 +519,7 @@ export function useAudioPlayer({ onPlayed } = {}) {
   return {
     currentTrack,
     isPlaying,
-    currentTime,
+    timeStore,
     duration,
     playbackError,
     volume,

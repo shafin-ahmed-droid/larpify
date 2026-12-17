@@ -86,14 +86,17 @@
 
   * {
     box-sizing: border-box;
+    -webkit-tap-highlight-color: transparent;
   }
 
+  html,
   body {
     margin: 0;
     background-color: var(--bg-app);
     color: var(--text-primary);
     font-feature-settings: 'cv02', 'cv03', 'cv04', 'cv11';
     overflow: hidden;
+    overscroll-behavior: none;
   }
 
   ::selection {
@@ -182,4 +185,9 @@
 
 .no-drag {
   -webkit-app-region: no-drag;
+}
+
+.track-row-vis {
+  content-visibility: auto;
+  contain-intrinsic-size: 56px;
 }

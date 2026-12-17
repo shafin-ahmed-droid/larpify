@@ -1,8 +1,9 @@
-import { useEffect, useState } from 'react';
+import { memo, useEffect, useState } from 'react';
 import {
   AlertCircle,
   ArrowDown,
   ArrowUp,
+  Disc3,
   FolderOpen,
   Heart,
   ListEnd,
@@ -14,11 +15,12 @@ import {
   Plus,
   SkipForward,
   Trash2,
+  UserRound,
 } from 'lucide-react';
 import { CoverArt, EqualizerBars } from './Artwork';
 import { formatTime, pathDirname } from '../utils/format';
 
-export function TrackTable({
+export const TrackTable = memo(function TrackTable({
   tracks,
   currentTrackId,
   isPlaying,
@@ -117,17 +119,17 @@ export function TrackTable({
           return (
             <div
               key={`${track.id}_${idx}`}
-              onDoubleClick={() =>
+              onClick={() =>
                 active ? onTogglePlay() : onPlayTrack(tracks, idx)
               }
-              className={`group grid items-center gap-2.5 px-3 py-2 rounded-lg transition-colors cursor-pointer ${
+              className={`track-row-vis group grid items-center gap-2.5 px-3 py-2 rounded-lg transition-colors cursor-pointer ${
                 showAlbum
                   ? 'grid-cols-[28px_minmax(0,1fr)_auto] md:grid-cols-[32px_minmax(0,2fr)_minmax(0,1.1fr)_58px_auto]'
                   : 'grid-cols-[28px_minmax(0,1fr)_auto] sm:grid-cols-[32px_minmax(0,1fr)_58px_auto]'
               } ${
                 active
                   ? 'bg-[var(--bg-surface-hover)]'
-                  : 'hover:bg-[var(--bg-surface)]'
+                  : 'hover:bg-[var(--bg-surface)] active:bg-[var(--bg-surface-hover)]'
               }`}
             >
               {/* Index / Play toggle */}
@@ -199,16 +201,19 @@ export function TrackTable({
                   </button>
                   <div className="text-[12px] text-[var(--text-muted)] truncate flex items-center gap-1.5">
                     {track.artistId && onOpenArtist ? (
-                      <button
-                        type="button"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          onOpenArtist(track.artistId);
-                        }}
-                        className="truncate hover:text-[var(--text-primary)] hover:underline text-left"
-                      >
-                        {track.artist}
-                      </button>
+                      <>
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            onOpenArtist(track.artistId);
+                          }}
+                          className="hidden sm:inline truncate hover:text-[var(--text-primary)] hover:underline text-left"
+                        >
+                          {track.artist}
+                        </button>
+                        <span className="sm:hidden truncate">{track.artist}</span>
+                      </>
                     ) : (
                       <span className="truncate">{track.artist}</span>
                     )}
@@ -383,6 +388,34 @@ export function TrackTable({
             <span>View / Edit Lyrics</span>
           </button>
 
+          {onOpenArtist && menuState.track.artistId && (
+            <button
+              role="menuitem"
+              onClick={() => {
+                onOpenArtist(menuState.track.artistId);
+                setMenuState(null);
+              }}
+              className="w-full px-3.5 py-2 flex items-center gap-2.5 hover:bg-[var(--bg-surface-hover)] text-left"
+            >
+              <UserRound size={14} className="text-[var(--text-muted)]" />
+              <span>Go to Artist</span>
+            </button>
+          )}
+
+          {onOpenAlbum && menuState.track.albumId && (
+            <button
+              role="menuitem"
+              onClick={() => {
+                onOpenAlbum(menuState.track.albumId);
+                setMenuState(null);
+              }}
+              className="w-full px-3.5 py-2 flex items-center gap-2.5 hover:bg-[var(--bg-surface-hover)] text-left"
+            >
+              <Disc3 size={14} className="text-[var(--text-muted)]" />
+              <span>Go to Album</span>
+            </button>
+          )}
+
           {onOpenFolder && menuState.track.filePath && (
             <button
               role="menuitem"
@@ -458,4 +491,4 @@ export function TrackTable({
       )}
     </div>
   );
-}
+});

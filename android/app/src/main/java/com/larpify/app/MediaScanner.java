@@ -62,10 +62,11 @@ public class MediaScanner {
     public synchronized JSONObject scanAndBuildPayload(boolean hasAudioPermission) {
         List<JSONObject> scanned = new ArrayList<>();
         Set<String> seenKeys = new HashSet<>();
+        Set<String> seenSignatures = new HashSet<>();
         activeRoots.clear();
 
         if (hasAudioPermission) {
-            scanMediaStore(scanned, seenKeys);
+            scanMediaStore(scanned, seenKeys, seenSignatures);
         }
 
         // Scan user-picked SAF folders
@@ -75,7 +76,7 @@ public class MediaScanner {
                 String folderEntry = safFolders.optString(i);
                 if (folderEntry == null || folderEntry.isEmpty()) continue;
                 if (folderEntry.startsWith("content://")) {
-                    scanSafTree(Uri.parse(folderEntry), scanned, seenKeys);
+                    scanSafTree(Uri.parse(folderEntry), scanned, seenKeys, seenSignatures);
                 }
             }
         }
@@ -87,7 +88,7 @@ public class MediaScanner {
                 String uriStr = safFiles.optString(i);
                 if (uriStr == null || uriStr.isEmpty()) continue;
                 if (uriStr.startsWith("content://")) {
-                    scanSingleSafUri(Uri.parse(uriStr), "/Picked Files", scanned, seenKeys);
+                    scanSingleSafUri(Uri.parse(uriStr), "/Picked Files", scanned, seenKeys, seenSignatures);
                 }
             }
         }
@@ -108,7 +109,7 @@ public class MediaScanner {
         return buildPayload(scanned);
     }
 
-    private void scanMediaStore(List<JSONObject> out, Set<String> seenKeys) {
+    private void scanMediaStore(List<JSONObject> out, Set<String> seenKeys, Set<String> seenSignatures) {
         ContentResolver resolver = context.getContentResolver();
         List<String> cols = new ArrayList<>();
         cols.add(MediaStore.Audio.Media._ID);
@@ -127,6 +128,10 @@ public class MediaScanner {
         if (Build.VERSION.SDK_INT >= 29) {
             cols.add(MediaStore.Audio.Media.RELATIVE_PATH);
             cols.add(MediaStore.Audio.Media.DISPLAY_NAME);
+            cols.add(MediaStore.Audio.Media.IS_PENDING);
+        }
+        if (Build.VERSION.SDK_INT >= 30) {
+            cols.add(MediaStore.Audio.Media.IS_TRASHED);
         }
 
         try (Cursor cursor = resolver.query(
@@ -152,10 +157,14 @@ public class MediaScanner {
             int isMusicCol = cursor.getColumnIndex(MediaStore.Audio.Media.IS_MUSIC);
             int relCol = Build.VERSION.SDK_INT >= 29 ? cursor.getColumnIndex(MediaStore.Audio.Media.RELATIVE_PATH) : -1;
             int nameCol = Build.VERSION.SDK_INT >= 29 ? cursor.getColumnIndex(MediaStore.Audio.Media.DISPLAY_NAME) : -1;
+            int pendingCol = Build.VERSION.SDK_INT >= 29 ? cursor.getColumnIndex(MediaStore.Audio.Media.IS_PENDING) : -1;
+            int trashedCol = Build.VERSION.SDK_INT >= 30 ? cursor.getColumnIndex(MediaStore.Audio.Media.IS_TRASHED) : -1;
 
             while (cursor.moveToNext()) {
                 long mediaId = idCol >= 0 ? cursor.getLong(idCol) : -1;
                 if (mediaId < 0) continue;
+                if (pendingCol >= 0 && cursor.getInt(pendingCol) == 1) continue;
+                if (trashedCol >= 0 && cursor.getInt(trashedCol) == 1) continue;
 
                 long durMs = durCol >= 0 ? cursor.getLong(durCol) : 0;
                 int isMusic = isMusicCol >= 0 ? cursor.getInt(isMusicCol) : 1;
@@ -171,8 +180,15 @@ public class MediaScanner {
                 if (isMusic == 0 && durMs < 2000) continue;
                 if (!AUDIO_EXTS.contains(ext) && (mime == null || !mime.startsWith("audio/"))) continue;
 
+                long size = sizeCol >= 0 ? cursor.getLong(sizeCol) : 0;
+                String normPathKey = filePath != null ? filePath.toLowerCase(Locale.ROOT) : ("id:" + mediaId);
+                if (!seenKeys.add(normPathKey)) continue;
+
+                String fileName = new File(filePath).getName().toLowerCase(Locale.ROOT);
+                String sig = size > 0 ? (fileName + "|" + size + "|" + Math.round(durMs / 1000.0)) : null;
+                if (sig != null && !seenSignatures.add(sig)) continue;
+
                 String dedupKey = filePath != null ? filePath : String.valueOf(mediaId);
-                if (!seenKeys.add(dedupKey)) continue;
 
                 // Track top-level root folder (e.g. /storage/emulated/0/Music)
                 String topRoot = extractTopRoot(filePath);
@@ -180,7 +196,6 @@ public class MediaScanner {
 
                 Uri trackUri = ContentUris.withAppendedId(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, mediaId);
                 long albumIdNum = albumIdCol >= 0 ? cursor.getLong(albumIdCol) : 0;
-                long size = sizeCol >= 0 ? cursor.getLong(sizeCol) : 0;
                 long addedAt = addedCol >= 0 ? cursor.getLong(addedCol) * 1000L : System.currentTimeMillis();
 
                 String rawTitle = titleCol >= 0 ? cursor.getString(titleCol) : null;
@@ -238,15 +253,16 @@ public class MediaScanner {
         }
     }
 
-    private void scanSafTree(Uri treeUri, List<JSONObject> out, Set<String> seenKeys) {
+    private void scanSafTree(Uri treeUri, List<JSONObject> out, Set<String> seenKeys, Set<String> seenSignatures) {
         try {
             String rootDocId = DocumentsContract.getTreeDocumentId(treeUri);
             Uri rootDocUri = DocumentsContract.buildDocumentUriUsingTree(treeUri, rootDocId);
             String folderName = queryDisplayName(rootDocUri);
             if (folderName == null || folderName.isEmpty()) folderName = "Selected Folder";
-            String baseVirtual = "/Folders/" + folderName;
+            String realRoot = resolveExternalStoragePath(context, treeUri, rootDocId);
+            String baseVirtual = realRoot != null ? realRoot : ("/Folders/" + folderName);
             activeRoots.add(baseVirtual);
-            walkSafFolder(treeUri, rootDocId, baseVirtual, out, seenKeys, 0);
+            walkSafFolder(treeUri, rootDocId, baseVirtual, out, seenKeys, seenSignatures, 0);
         } catch (Exception ignored) {
         }
     }
@@ -257,6 +273,7 @@ public class MediaScanner {
         String currentVirtualPath,
         List<JSONObject> out,
         Set<String> seenKeys,
+        Set<String> seenSignatures,
         int depth
     ) {
         if (depth > 8) return;
@@ -279,12 +296,12 @@ public class MediaScanner {
                 if (docId == null || name == null || name.startsWith(".")) continue;
 
                 if (DocumentsContract.Document.MIME_TYPE_DIR.equals(mime)) {
-                    walkSafFolder(treeUri, docId, currentVirtualPath + "/" + name, out, seenKeys, depth + 1);
+                    walkSafFolder(treeUri, docId, currentVirtualPath + "/" + name, out, seenKeys, seenSignatures, depth + 1);
                 } else {
                     String ext = getExtension(name);
                     if (AUDIO_EXTS.contains(ext) || (mime != null && mime.startsWith("audio/"))) {
                         Uri fileUri = DocumentsContract.buildDocumentUriUsingTree(treeUri, docId);
-                        scanSingleSafUri(fileUri, currentVirtualPath, out, seenKeys);
+                        scanSingleSafUri(fileUri, currentVirtualPath, out, seenKeys, seenSignatures);
                     }
                 }
             }
@@ -292,8 +309,12 @@ public class MediaScanner {
         }
     }
 
-    private void scanSingleSafUri(Uri uri, String virtualFolder, List<JSONObject> out, Set<String> seenKeys) {
+    private void scanSingleSafUri(Uri uri, String virtualFolder, List<JSONObject> out, Set<String> seenKeys, Set<String> seenSignatures) {
         String uriStr = uri.toString();
+        String resolvedPath = resolveExternalStoragePath(context, uri, null);
+        if (resolvedPath != null && seenKeys.contains(resolvedPath.toLowerCase(Locale.ROOT))) {
+            return;
+        }
         if (!seenKeys.add(uriStr)) return;
 
         String displayName = queryDisplayName(uri);
@@ -326,6 +347,17 @@ public class MediaScanner {
             }
         }
 
+        String fileNameLower = (displayName != null ? displayName : "").toLowerCase(Locale.ROOT);
+        String sig = (size > 0 && !fileNameLower.isEmpty())
+            ? (fileNameLower + "|" + size + "|" + Math.round(durMs / 1000.0))
+            : null;
+        if (sig != null && !seenSignatures.add(sig)) {
+            return;
+        }
+        if (resolvedPath != null) {
+            seenKeys.add(resolvedPath.toLowerCase(Locale.ROOT));
+        }
+
         String finalTitle = cleanTagOrFilename(title, displayName != null ? displayName : "Audio Track");
         String finalArtist = cleanUnknownArtist(artist);
         String finalAlbum = (album != null && !album.trim().isEmpty())
@@ -350,7 +382,8 @@ public class MediaScanner {
         }
 
         String virtualPath = virtualFolder + "/" + (displayName != null ? displayName : finalTitle + ext);
-        String id = sha1Short("saf:" + uriStr);
+        String finalFilePath = resolvedPath != null ? resolvedPath : virtualPath;
+        String id = sha1Short("saf:" + (resolvedPath != null ? resolvedPath : uriStr));
         String coverId = "trk_" + id;
 
         server.registerTrack(id, new LocalMediaHttpServer.TrackTarget(uri, mime, size));
@@ -368,7 +401,7 @@ public class MediaScanner {
             track.put("trackNumber", trackNumber != null ? trackNumber : JSONObject.NULL);
             track.put("discNumber", 1);
             track.put("duration", durMs / 1000.0);
-            track.put("filePath", virtualPath);
+            track.put("filePath", finalFilePath);
             track.put("ext", ext);
             track.put("codec", cleanCodec(mime, ext));
             track.put("sampleRate", JSONObject.NULL);
@@ -724,6 +757,31 @@ public class MediaScanner {
             return "/storage/emulated/0/" + cleanRel + dispName;
         }
         return "/storage/emulated/0/Music/track_" + id;
+    }
+
+    private static String resolveExternalStoragePath(Context ctx, Uri uri, String explicitDocId) {
+        if (uri == null) return null;
+        try {
+            if (!"com.android.externalstorage.documents".equals(uri.getAuthority())) {
+                return null;
+            }
+            String docId = explicitDocId;
+            if (docId == null && ctx != null && DocumentsContract.isDocumentUri(ctx, uri)) {
+                docId = DocumentsContract.getDocumentId(uri);
+            }
+            if (docId == null) {
+                List<String> segs = uri.getPathSegments();
+                if (segs != null && segs.size() >= 2 && "document".equals(segs.get(segs.size() - 2))) {
+                    docId = segs.get(segs.size() - 1);
+                }
+            }
+            if (docId != null && docId.startsWith("primary:")) {
+                String rel = docId.substring("primary:".length());
+                return rel.isEmpty() ? "/storage/emulated/0" : ("/storage/emulated/0/" + rel);
+            }
+        } catch (Exception ignored) {
+        }
+        return null;
     }
 
     private static String extractTopRoot(String filePath) {

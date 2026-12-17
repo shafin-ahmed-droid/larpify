@@ -112,6 +112,7 @@ public class LocalMediaHttpServer {
     private void handleClient(Socket socket) {
         try (Socket s = socket) {
             s.setSoTimeout(30000);
+            s.setTcpNoDelay(true);
             BufferedReader reader = new BufferedReader(
                 new InputStreamReader(s.getInputStream(), StandardCharsets.US_ASCII)
             );
@@ -327,6 +328,15 @@ public class LocalMediaHttpServer {
     }
 
     private static void skipFully(InputStream is, long toSkip) throws IOException {
+        if (toSkip <= 0) return;
+        if (is instanceof FileInputStream) {
+            try {
+                ((FileInputStream) is).getChannel().position(toSkip);
+                return;
+            } catch (IOException ignored) {
+                // Fall back to stream skip if channel is non-seekable
+            }
+        }
         long remaining = toSkip;
         byte[] skipBuf = new byte[8192];
         while (remaining > 0) {

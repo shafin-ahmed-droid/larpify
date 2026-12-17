@@ -320,9 +320,9 @@ export default function App() {
       } else if (e.key.toLowerCase() === 'm') {
         player.toggleMute();
       } else if (role !== 'slider' && e.key === 'ArrowRight') {
-        player.seek(player.currentTime + 5);
+        player.seek(player.timeStore.get() + 5);
       } else if (role !== 'slider' && e.key === 'ArrowLeft') {
-        player.seek(player.currentTime - 5);
+        player.seek(player.timeStore.get() - 5);
       }
     };
     window.addEventListener('keydown', onKeyDown);
@@ -1011,7 +1011,7 @@ export default function App() {
             currentTrack={player.currentTrack}
             isPlaying={player.isPlaying}
             playbackError={player.playbackError}
-            currentTime={player.currentTime}
+            timeStore={player.timeStore}
             onSeek={player.seek}
             manualQueue={player.manualQueue}
             upcomingContext={player.upcomingContext}
@@ -1039,7 +1039,7 @@ export default function App() {
       <PlayerBar
         currentTrack={player.currentTrack}
         isPlaying={player.isPlaying}
-        currentTime={player.currentTime}
+        timeStore={player.timeStore}
         duration={player.duration}
         playbackError={player.playbackError}
         volume={player.volume}
@@ -1073,7 +1073,7 @@ export default function App() {
         <NowPlayingOverlay
           currentTrack={player.currentTrack}
           isPlaying={player.isPlaying}
-          currentTime={player.currentTime}
+          timeStore={player.timeStore}
           duration={player.duration}
           playbackError={player.playbackError}
           volume={player.volume}
