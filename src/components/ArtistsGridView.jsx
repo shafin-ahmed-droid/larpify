@@ -99,7 +99,7 @@ export function ArtistsGridView({
           {filtered.map((artist) => (
             <div
               key={artist.id}
-              className="group relative p-3.5 rounded-2xl bg-[var(--bg-surface-subtle)] hover:bg-[var(--bg-surface-hover)] border border-[var(--border-subtle)] transition-colors"
+              className="group relative p-3.5 rounded-2xl bg-[var(--bg-surface-subtle)] hover:bg-[var(--bg-surface-hover)] active:scale-[0.98] border border-[var(--border-subtle)] transition-all duration-200"
             >
               <button
                 type="button"
@@ -111,7 +111,7 @@ export function ArtistsGridView({
                   <ArtistAvatar
                     coverId={artist.coverId}
                     name={artist.name}
-                    className="w-full h-full rounded-full shadow-[0_10px_28px_rgba(0,0,0,0.28)] ring-1 ring-[var(--border-subtle)]"
+                    className="w-full h-full rounded-full shadow-[0_10px_28px_rgba(0,0,0,0.28)] ring-1 ring-[var(--border-subtle)] transition-transform duration-300 ease-out group-hover:scale-[1.04]"
                     iconSize={36}
                   />
                 </div>

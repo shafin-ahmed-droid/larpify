@@ -191,3 +191,149 @@
   content-visibility: auto;
   contain-intrinsic-size: 56px;
 }
+
+/* Restrained, GPU-only UI transitions */
+@keyframes larpify-view-enter {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes larpify-pane-fade {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes larpify-art-swap {
+  from {
+    opacity: 0.4;
+    transform: scale(0.95);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes larpify-overlay-in {
+  from {
+    opacity: 0;
+    transform: translateY(28px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes larpify-overlay-out {
+  from {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: translateY(24px) scale(0.985);
+  }
+}
+
+@keyframes larpify-panel-in {
+  from {
+    opacity: 0;
+    transform: translateX(18px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes larpify-modal-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.975);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes larpify-backdrop-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes larpify-drawer-in {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(0);
+  }
+}
+
+.animate-view-enter {
+  animation: larpify-view-enter 240ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.animate-pane-fade {
+  animation: larpify-pane-fade 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.animate-art-swap {
+  animation: larpify-art-swap 280ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.animate-overlay-in {
+  animation: larpify-overlay-in 270ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.animate-overlay-out {
+  animation: larpify-overlay-out 195ms cubic-bezier(0.4, 0, 1, 1) both;
+}
+
+.animate-panel-in {
+  animation: larpify-panel-in 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.animate-modal-in {
+  animation: larpify-modal-in 210ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.animate-backdrop-in {
+  animation: larpify-backdrop-in 180ms ease-out both;
+}
+
+.animate-drawer-in {
+  animation: larpify-drawer-in 240ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-view-enter,
+  .animate-pane-fade,
+  .animate-art-swap,
+  .animate-overlay-in,
+  .animate-overlay-out,
+  .animate-panel-in,
+  .animate-modal-in,
+  .animate-backdrop-in,
+  .animate-drawer-in {
+    animation: none !important;
+  }
+}

@@ -5,6 +5,7 @@ import android.content.ContentUris;
 import android.content.Context;
 import android.content.res.AssetFileDescriptor;
 import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
 import android.media.MediaMetadataRetriever;
 import android.net.Uri;
 import android.os.Build;
@@ -107,6 +108,54 @@ public class LocalMediaHttpServer {
 
     public void registerCover(String coverId, CoverTarget target) {
         coverTargets.put(coverId, target);
+    }
+
+    public TrackTarget getTrackTarget(String id) {
+        return id != null ? trackTargets.get(id) : null;
+    }
+
+    public Bitmap loadCoverBitmap(String coverId, int maxPx) {
+        byte[] bytes = getCoverBytes(coverId);
+        if (bytes == null || bytes.length == 0) return null;
+        try {
+            BitmapFactory.Options bounds = new BitmapFactory.Options();
+            bounds.inJustDecodeBounds = true;
+            BitmapFactory.decodeByteArray(bytes, 0, bytes.length, bounds);
+            int sampleSize = 1;
+            int maxDim = Math.max(bounds.outWidth, bounds.outHeight);
+            if (maxPx > 0 && maxDim > maxPx) {
+                while ((maxDim / (sampleSize * 2)) >= maxPx) {
+                    sampleSize *= 2;
+                }
+            }
+            BitmapFactory.Options opts = new BitmapFactory.Options();
+            opts.inSampleSize = sampleSize;
+            return BitmapFactory.decodeByteArray(bytes, 0, bytes.length, opts);
+        } catch (Exception ignored) {
+            return null;
+        }
+    }
+
+    private byte[] getCoverBytes(String coverId) {
+        if (coverId == null || coverId.isEmpty()) return null;
+        String safeName = new File(coverId).getName();
+        File cached = new File(coverCacheDir, safeName + ".jpg");
+        if (cached.exists() && cached.length() > 0) {
+            try {
+                return readAllBytes(cached);
+            } catch (IOException ignored) {
+            }
+        }
+        CoverTarget target = coverTargets.get(coverId);
+        if (target == null) return null;
+        byte[] bytes = extractCoverBytes(target);
+        if (bytes != null && bytes.length > 0) {
+            try (FileOutputStream fos = new FileOutputStream(cached)) {
+                fos.write(bytes);
+            } catch (IOException ignored) {
+            }
+        }
+        return bytes;
     }
 
     private void handleClient(Socket socket) {
@@ -250,24 +299,7 @@ public class LocalMediaHttpServer {
     }
 
     private void handleCover(OutputStream out, String coverId, boolean headOnly) throws IOException {
-        String safeName = new File(coverId).getName();
-        File cached = new File(coverCacheDir, safeName + ".jpg");
-        byte[] bytes = null;
-
-        if (cached.exists() && cached.length() > 0) {
-            bytes = readAllBytes(cached);
-        } else {
-            CoverTarget target = coverTargets.get(coverId);
-            if (target != null) {
-                bytes = extractCoverBytes(target);
-                if (bytes != null && bytes.length > 0) {
-                    try (FileOutputStream fos = new FileOutputStream(cached)) {
-                        fos.write(bytes);
-                    } catch (IOException ignored) {
-                    }
-                }
-            }
-        }
+        byte[] bytes = getCoverBytes(coverId);
 
         if (bytes == null || bytes.length == 0) {
             String hdr = "HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n";

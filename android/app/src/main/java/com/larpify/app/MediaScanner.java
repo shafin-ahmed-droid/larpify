@@ -28,6 +28,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import org.json.JSONArray;
@@ -50,7 +51,7 @@ public class MediaScanner {
     private final LarpifyStore store;
     private final LocalMediaHttpServer server;
 
-    private final Map<String, JSONObject> lastTracksById = new HashMap<>();
+    private final Map<String, JSONObject> lastTracksById = new ConcurrentHashMap<>();
     private final Set<String> activeRoots = new HashSet<>();
 
     public MediaScanner(Context context, LarpifyStore store, LocalMediaHttpServer server) {
@@ -512,6 +513,10 @@ public class MediaScanner {
         } catch (Exception e) {
             return new JSONObject();
         }
+    }
+
+    public JSONObject getTrackMeta(String trackId) {
+        return trackId != null ? lastTracksById.get(trackId) : null;
     }
 
     public JSONObject resolveLyrics(String trackId) {

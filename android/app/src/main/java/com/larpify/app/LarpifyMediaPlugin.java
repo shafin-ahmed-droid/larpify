@@ -3,7 +3,9 @@ package com.larpify.app;
 import android.Manifest;
 import android.app.Activity;
 import android.content.ClipData;
+import android.content.Context;
 import android.content.Intent;
+import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.net.Uri;
 import android.os.Build;
@@ -30,10 +32,13 @@ import org.json.JSONObject;
     name = "LarpifyMedia",
     permissions = {
         @Permission(alias = "audio33", strings = { Manifest.permission.READ_MEDIA_AUDIO }),
-        @Permission(alias = "audioLegacy", strings = { Manifest.permission.READ_EXTERNAL_STORAGE })
+        @Permission(alias = "audioLegacy", strings = { Manifest.permission.READ_EXTERNAL_STORAGE }),
+        @Permission(alias = "notify33", strings = { Manifest.permission.POST_NOTIFICATIONS })
     }
 )
 public class LarpifyMediaPlugin extends Plugin {
+    private static final String PREFS_NAME = "larpify_prefs";
+    private static final String KEY_ASKED_NOTIF = "asked_post_notifications";
     private final ExecutorService ioExecutor = Executors.newSingleThreadExecutor();
     private LarpifyStore store;
     private LocalMediaHttpServer server;
@@ -41,19 +46,58 @@ public class LarpifyMediaPlugin extends Plugin {
 
     @Override
     public void load() {
-        store = new LarpifyStore(getContext());
-        server = new LocalMediaHttpServer(getContext());
-        try {
-            server.start();
-        } catch (IOException e) {
-            e.printStackTrace();
+        if (LarpifyMediaBridge.getStore() != null
+            && LarpifyMediaBridge.getServer() != null
+            && LarpifyMediaBridge.getScanner() != null) {
+            store = LarpifyMediaBridge.getStore();
+            server = LarpifyMediaBridge.getServer();
+            scanner = LarpifyMediaBridge.getScanner();
+            try {
+                server.start();
+            } catch (IOException e) {
+                e.printStackTrace();
+            }
+        } else {
+            store = new LarpifyStore(getContext());
+            server = new LocalMediaHttpServer(getContext());
+            try {
+                server.start();
+            } catch (IOException e) {
+                e.printStackTrace();
+            }
+            scanner = new MediaScanner(getContext(), store, server);
+            LarpifyMediaBridge.init(store, server, scanner);
         }
-        scanner = new MediaScanner(getContext(), store, server);
+        LarpifyMediaBridge.setListener(new LarpifyMediaBridge.Listener() {
+            @Override
+            public void onStateChanged(JSONObject snapshot) {
+                notifyListeners("nativeState", toJSObject(snapshot));
+            }
+
+            @Override
+            public void onPositionChanged(JSONObject posPayload) {
+                notifyListeners("nativePosition", toJSObject(posPayload));
+            }
+
+            @Override
+            public void onPlaybackError(JSONObject errPayload) {
+                notifyListeners("nativeError", toJSObject(errPayload));
+            }
+        });
+    }
+
+    @Override
+    protected void handleOnResume() {
+        super.handleOnResume();
+        JSONObject live = LarpifyMediaBridge.getLiveSnapshot();
+        if (live != null && (live.optBoolean("active", false) || live.has("trackId"))) {
+            notifyListeners("nativeState", toJSObject(live));
+        }
     }
 
     @Override
     protected void handleOnDestroy() {
-        if (server != null) server.stop();
+        LarpifyMediaBridge.setListener(null);
         ioExecutor.shutdownNow();
         super.handleOnDestroy();
     }
@@ -311,6 +355,126 @@ public class LarpifyMediaPlugin extends Plugin {
         } catch (Exception ignored) {
         }
         call.resolve(toJSObject(res));
+    }
+
+    @PluginMethod
+    public void nativePlay(PluginCall call) {
+        maybePromptNotificationPermissionOnce();
+        LarpifyMediaBridge.PlayCommand cmd = LarpifyMediaBridge.parsePlayCommand(call.getData());
+        LarpifyMediaBridge.setPendingPlayCommand(cmd);
+        Intent intent = new Intent(getContext(), LarpifyPlaybackService.class);
+        intent.setAction(LarpifyPlaybackService.ACTION_SYNC_AND_PLAY);
+        ContextCompat.startForegroundService(getContext(), intent);
+        call.resolve();
+    }
+
+    @PluginMethod
+    public void nativeSyncQueue(PluginCall call) {
+        LarpifyMediaBridge.PlayCommand cmd = LarpifyMediaBridge.parsePlayCommand(call.getData());
+        LarpifyPlaybackService svc = LarpifyPlaybackService.getInstance();
+        if (svc != null) {
+            svc.syncQueueOnly(cmd);
+        }
+        call.resolve();
+    }
+
+    @PluginMethod
+    public void nativeTogglePlay(PluginCall call) {
+        LarpifyPlaybackService svc = LarpifyPlaybackService.getInstance();
+        if (svc != null) {
+            svc.togglePlayPause();
+        } else {
+            JSONObject live = LarpifyMediaBridge.getLiveSnapshot();
+            if (live.optBoolean("active", false)) {
+                Intent intent = new Intent(getContext(), LarpifyPlaybackService.class);
+                intent.setAction(LarpifyPlaybackService.ACTION_PLAY);
+                ContextCompat.startForegroundService(getContext(), intent);
+            }
+        }
+        call.resolve();
+    }
+
+    @PluginMethod
+    public void nativePause(PluginCall call) {
+        LarpifyPlaybackService svc = LarpifyPlaybackService.getInstance();
+        if (svc != null) svc.pausePlayback(false);
+        call.resolve();
+    }
+
+    @PluginMethod
+    public void nativeResume(PluginCall call) {
+        LarpifyPlaybackService svc = LarpifyPlaybackService.getInstance();
+        if (svc != null) {
+            svc.resumePlayback();
+        } else {
+            JSONObject live = LarpifyMediaBridge.getLiveSnapshot();
+            if (live.optBoolean("active", false)) {
+                Intent intent = new Intent(getContext(), LarpifyPlaybackService.class);
+                intent.setAction(LarpifyPlaybackService.ACTION_PLAY);
+                ContextCompat.startForegroundService(getContext(), intent);
+            }
+        }
+        call.resolve();
+    }
+
+    @PluginMethod
+    public void nativeNext(PluginCall call) {
+        LarpifyPlaybackService svc = LarpifyPlaybackService.getInstance();
+        if (svc != null) svc.skipNext();
+        call.resolve();
+    }
+
+    @PluginMethod
+    public void nativePrev(PluginCall call) {
+        LarpifyPlaybackService svc = LarpifyPlaybackService.getInstance();
+        if (svc != null) svc.skipPrev();
+        call.resolve();
+    }
+
+    @PluginMethod
+    public void nativeSeek(PluginCall call) {
+        double sec = call.getDouble("seconds", 0.0);
+        LarpifyPlaybackService svc = LarpifyPlaybackService.getInstance();
+        if (svc != null) svc.seekToSeconds(sec);
+        call.resolve();
+    }
+
+    @PluginMethod
+    public void nativeSetVolume(PluginCall call) {
+        float vol = call.getFloat("volume", 1.0f);
+        boolean muted = Boolean.TRUE.equals(call.getBoolean("muted", false));
+        LarpifyPlaybackService svc = LarpifyPlaybackService.getInstance();
+        if (svc != null) svc.setVolumeAndMute(vol, muted);
+        call.resolve();
+    }
+
+    @PluginMethod
+    public void nativeGetPlaybackState(PluginCall call) {
+        call.resolve(toJSObject(LarpifyMediaBridge.getLiveSnapshot()));
+    }
+
+    @PermissionCallback
+    private void onNotificationPermissionResult(PluginCall call) {
+        // Notification prompt completed asynchronously
+    }
+
+    private void maybePromptNotificationPermissionOnce() {
+        if (Build.VERSION.SDK_INT < 33) return;
+        if (ContextCompat.checkSelfPermission(getContext(), Manifest.permission.POST_NOTIFICATIONS)
+            == PackageManager.PERMISSION_GRANTED) {
+            return;
+        }
+        SharedPreferences prefs = getContext().getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
+        if (prefs.getBoolean(KEY_ASKED_NOTIF, false)) {
+            return;
+        }
+        prefs.edit().putBoolean(KEY_ASKED_NOTIF, true).apply();
+        if (getActivity() != null) {
+            getActivity().requestPermissions(
+                new String[]{ Manifest.permission.POST_NOTIFICATIONS },
+                4108
+            );
+        }
     }
 
     private void takePersistableRead(Uri uri) {

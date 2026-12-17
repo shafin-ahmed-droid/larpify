@@ -291,9 +291,9 @@ export function Sidebar({
       {mobileOpen && (
         <div
           onClick={onCloseMobile}
-          className="md:hidden fixed inset-0 z-50 bg-[var(--bg-backdrop)] backdrop-blur-xs flex"
+          className="md:hidden fixed inset-0 z-50 bg-[var(--bg-backdrop)] backdrop-blur-xs flex animate-backdrop-in"
         >
-          <div onClick={(e) => e.stopPropagation()} className="h-full">
+          <div onClick={(e) => e.stopPropagation()} className="h-full animate-drawer-in">
             {content}
           </div>
         </div>

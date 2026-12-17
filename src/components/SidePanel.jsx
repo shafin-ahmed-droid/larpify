@@ -239,17 +239,17 @@ export function LyricsBody({
                     onSeek(line.time);
                   }
                 }}
-                className={`transition-colors duration-200 leading-snug ${
+                className={`origin-left transition-all duration-300 ease-out leading-snug ${
                   compact ? 'text-[17px]' : 'text-[22px] sm:text-[25px]'
                 } font-semibold tracking-[-0.015em] ${
                   lyricsData.synced ? 'cursor-pointer' : ''
                 } ${
                   lyricsData.synced
                     ? isActive
-                      ? `${primaryTxt}`
+                      ? `${primaryTxt} scale-[1.03] opacity-100`
                       : isPast
-                      ? `${mutedTxt}`
-                      : `${secondaryTxt}`
+                      ? `${mutedTxt} opacity-55`
+                      : `${secondaryTxt} opacity-80 hover:opacity-100`
                     : primaryTxt
                 }`}
               >
@@ -560,7 +560,7 @@ export function SidePanel({
   return (
     <aside
       aria-label={mode === 'queue' ? 'Play queue panel' : 'Lyrics panel'}
-      className="fixed right-0 top-[env(safe-area-inset-top)] bottom-[calc(70px+env(safe-area-inset-bottom))] sm:bottom-[86px] xl:static xl:top-auto xl:bottom-auto z-30 w-full sm:w-[340px] lg:w-[360px] shrink-0 xl:h-full bg-[var(--bg-panel)]/95 backdrop-blur-2xl border-l border-[var(--border-subtle)] shadow-[-20px_0_50px_rgba(0,0,0,0.45)] xl:shadow-none flex flex-col select-none"
+      className="fixed right-0 top-[env(safe-area-inset-top)] bottom-[calc(70px+env(safe-area-inset-bottom))] sm:bottom-[86px] xl:static xl:top-auto xl:bottom-auto z-30 w-full sm:w-[340px] lg:w-[360px] shrink-0 xl:h-full bg-[var(--bg-panel)]/95 backdrop-blur-2xl border-l border-[var(--border-subtle)] shadow-[-20px_0_50px_rgba(0,0,0,0.45)] xl:shadow-none flex flex-col select-none animate-panel-in"
     >
       {/* Header segmented switcher */}
       <div className="h-[62px] px-4 border-b border-[var(--border-subtle)] flex items-center justify-between gap-2 shrink-0">
@@ -606,32 +606,34 @@ export function SidePanel({
         </button>
       </div>
 
-      {mode === 'queue' ? (
-        <QueueBody
-          currentTrack={currentTrack}
-          isPlaying={isPlaying}
-          playbackError={playbackError}
-          manualQueue={manualQueue}
-          upcomingContext={upcomingContext}
-          contextName={contextName}
-          onPlayQueueItem={onPlayQueueItem}
-          onRemoveFromQueue={onRemoveFromQueue}
-          onMoveQueueItem={onMoveQueueItem}
-          onClearQueue={onClearQueue}
-          onShuffleUpcoming={onShuffleUpcoming}
-          onSaveQueueAsPlaylist={onSaveQueueAsPlaylist}
-          onPlayContextItem={onPlayContextItem}
-          onOpenAlbum={onOpenAlbum}
-          onOpenArtist={onOpenArtist}
-        />
-      ) : (
-        <LyricsBody
-          track={currentTrack}
-          timeStore={timeStore}
-          onSeek={onSeek}
-          compact
-        />
-      )}
+      <div key={mode} className="flex-1 min-h-0 flex flex-col animate-pane-fade">
+        {mode === 'queue' ? (
+          <QueueBody
+            currentTrack={currentTrack}
+            isPlaying={isPlaying}
+            playbackError={playbackError}
+            manualQueue={manualQueue}
+            upcomingContext={upcomingContext}
+            contextName={contextName}
+            onPlayQueueItem={onPlayQueueItem}
+            onRemoveFromQueue={onRemoveFromQueue}
+            onMoveQueueItem={onMoveQueueItem}
+            onClearQueue={onClearQueue}
+            onShuffleUpcoming={onShuffleUpcoming}
+            onSaveQueueAsPlaylist={onSaveQueueAsPlaylist}
+            onPlayContextItem={onPlayContextItem}
+            onOpenAlbum={onOpenAlbum}
+            onOpenArtist={onOpenArtist}
+          />
+        ) : (
+          <LyricsBody
+            track={currentTrack}
+            timeStore={timeStore}
+            onSeek={onSeek}
+            compact
+          />
+        )}
+      </div>
     </aside>
   );
 }

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AlertTriangle, RefreshCw } from 'lucide-react';
 import { Sidebar } from './components/Sidebar';
 import { TopBar } from './components/TopBar';
@@ -88,14 +88,56 @@ export default function App() {
   const [history, setHistory] = useState([{ type: 'home' }]);
   const [historyIndex, setHistoryIndex] = useState(0);
   const activeRoute = history[historyIndex] || { type: 'home' };
+  const routeViewKey =
+    activeRoute.type === 'search'
+      ? 'search'
+      : activeRoute.type === 'folders'
+      ? `folders:${activeRoute.path || ''}`
+      : activeRoute.id
+      ? `${activeRoute.type}:${activeRoute.id}`
+      : activeRoute.type;
 
   // UI states
   const [searchQuery, setSearchQuery] = useState('');
   const [rightPanel, setRightPanel] = useState(null); // null | 'queue' | 'lyrics'
   const [expandedPlayer, setExpandedPlayer] = useState(false);
+  const [expandedClosing, setExpandedClosing] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [accentRgb, setAccentRgb] = useState('250, 45, 72');
   const [toast, setToast] = useState(null);
+  const mainScrollRef = useRef(null);
+  const closeExpandedTimerRef = useRef(null);
+
+  const openExpandedPlayer = useCallback(() => {
+    if (closeExpandedTimerRef.current) {
+      clearTimeout(closeExpandedTimerRef.current);
+      closeExpandedTimerRef.current = null;
+    }
+    setExpandedClosing(false);
+    setExpandedPlayer(true);
+  }, []);
+
+  const closeExpandedPlayer = useCallback(() => {
+    if (!expandedPlayer || expandedClosing) return;
+    setExpandedClosing(true);
+    closeExpandedTimerRef.current = setTimeout(() => {
+      closeExpandedTimerRef.current = null;
+      setExpandedPlayer(false);
+      setExpandedClosing(false);
+    }, 190);
+  }, [expandedPlayer, expandedClosing]);
+
+  useEffect(() => {
+    return () => {
+      if (closeExpandedTimerRef.current) {
+        clearTimeout(closeExpandedTimerRef.current);
+      }
+    };
+  }, []);
+
+  useEffect(() => {
+    mainScrollRef.current?.scrollTo({ top: 0 });
+  }, [routeViewKey]);
 
   // Modals
   const [playlistModal, setPlaylistModal] = useState({
@@ -186,6 +228,7 @@ export default function App() {
   );
 
   const player = useAudioPlayer({
+    trackMap,
     onPlayed: (recent) => {
       if (recent) setRecentlyPlayed(recent);
     },
@@ -299,7 +342,7 @@ export default function App() {
       const isInput = tag === 'input' || tag === 'textarea' || tag === 'select';
 
       if (e.key === 'Escape') {
-        setExpandedPlayer(false);
+        closeExpandedPlayer();
         setMobileMenuOpen(false);
         setPlaylistModal((m) => ({ ...m, open: false }));
         setAddSongsModal((m) => ({ ...m, open: false }));
@@ -327,7 +370,7 @@ export default function App() {
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [player, togglePanel]);
+  }, [player, togglePanel, closeExpandedPlayer]);
 
   // Library Actions
   const handleRescan = async (force = false) => {
@@ -430,7 +473,7 @@ export default function App() {
   useEffect(() => {
     window.__larpifyBack = () => {
       if (expandedPlayer) {
-        setExpandedPlayer(false);
+        closeExpandedPlayer();
         return true;
       }
       if (playlistModal.open) {
@@ -468,6 +511,7 @@ export default function App() {
     };
   }, [
     expandedPlayer,
+    closeExpandedPlayer,
     playlistModal.open,
     addSongsModal.open,
     sourcesModalOpen,
@@ -681,10 +725,12 @@ export default function App() {
             </div>
           )}
 
-          <main className="flex-1 overflow-y-auto overflow-x-hidden">
+          <main ref={mainScrollRef} className="flex-1 overflow-y-auto overflow-x-hidden">
             {loading ? (
               <LoadingSkeleton />
-            ) : activeRoute.type === 'home' ? (
+            ) : (
+              <div key={routeViewKey} className="animate-view-enter min-h-full">
+                {activeRoute.type === 'home' ? (
               <HomeView
                 tracks={tracks}
                 albums={albums}
@@ -999,6 +1045,8 @@ export default function App() {
                 onOpenFolder={openFolderRoute}
               />
             ) : null}
+              </div>
+            )}
           </main>
         </div>
 
@@ -1063,7 +1111,7 @@ export default function App() {
         onTogglePanel={togglePanel}
         onOpenAlbum={(id) => navigate({ type: 'album', id })}
         onOpenArtist={(id) => navigate({ type: 'artist', id })}
-        onOpenExpanded={() => player.currentTrack && setExpandedPlayer(true)}
+        onOpenExpanded={() => player.currentTrack && openExpandedPlayer()}
         onDismissError={player.clearPlaybackError}
         onRescan={() => handleRescan(false)}
       />
@@ -1071,6 +1119,7 @@ export default function App() {
       {/* Immersive Fullscreen Now Playing */}
       {expandedPlayer && (
         <NowPlayingOverlay
+          closing={expandedClosing}
           currentTrack={player.currentTrack}
           isPlaying={player.isPlaying}
           timeStore={player.timeStore}
@@ -1087,7 +1136,7 @@ export default function App() {
           manualQueue={player.manualQueue}
           upcomingContext={player.upcomingContext}
           contextName={player.contextName}
-          onClose={() => setExpandedPlayer(false)}
+          onClose={closeExpandedPlayer}
           onTogglePlay={player.togglePlay}
           onPrev={player.prev}
           onNext={player.next}
@@ -1175,7 +1224,7 @@ export default function App() {
         <div
           role="status"
           aria-live="polite"
-          className="fixed bottom-24 left-1/2 -translate-x-1/2 z-[60] px-4 py-2 rounded-full bg-[var(--bg-popover)] backdrop-blur-xl border border-[var(--border-strong)] text-[12.5px] font-medium text-[var(--text-primary)] shadow-2xl pointer-events-none"
+          className="fixed bottom-24 left-1/2 -translate-x-1/2 z-[60] px-4 py-2 rounded-full bg-[var(--bg-popover)] backdrop-blur-xl border border-[var(--border-strong)] text-[12.5px] font-medium text-[var(--text-primary)] shadow-2xl pointer-events-none animate-pane-fade"
         >
           {toast}
         </div>

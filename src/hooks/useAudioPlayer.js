@@ -1,7 +1,25 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { api } from '../utils/api';
 import { coverUrl } from '../utils/format';
-import { buildStreamUrl } from '../utils/platform';
+import {
+  buildStreamUrl,
+  getLarpifyMediaPlugin,
+  isAndroidNative,
+} from '../utils/platform';
+
+function toCompactTrack(t) {
+  if (!t) return null;
+  return {
+    id: t.id,
+    title: t.title || 'Unknown Track',
+    artist: t.artist || 'Local Artist',
+    album: t.album || 'Unknown Album',
+    coverId: t.coverId || null,
+    duration: t.duration || 0,
+    ...(t.cueStart != null ? { cueStart: t.cueStart } : {}),
+    ...(t.cueEnd != null ? { cueEnd: t.cueEnd } : {}),
+  };
+}
 
 let uidCounter = 1;
 const makeUid = () => `q_${Date.now()}_${uidCounter++}`;
@@ -34,11 +52,17 @@ export function usePlaybackTime(timeStore) {
   return time;
 }
 
-export function useAudioPlayer({ onPlayed } = {}) {
+export function useAudioPlayer({ trackMap, onPlayed } = {}) {
+  const androidNative = isAndroidNative();
   const audioRef = useRef(null);
   const activeFilePathRef = useRef(null);
   const pendingSeekRef = useRef(null);
   const endingGuardRef = useRef(false);
+  const nativeStartedRef = useRef(false);
+  const trackMapRef = useRef(trackMap);
+  trackMapRef.current = trackMap;
+  const onPlayedRef = useRef(onPlayed);
+  onPlayedRef.current = onPlayed;
 
   // Isolated lightweight time store so timeupdate never re-renders the whole app
   const currentTimeRef = useRef(0);
@@ -64,11 +88,12 @@ export function useAudioPlayer({ onPlayed } = {}) {
   const [duration, setDuration] = useState(0);
   const [playbackError, setPlaybackError] = useState(null); // { trackId, title, filePath, message }
   const [volume, setVolumeState] = useState(() => {
-    const saved = parseFloat(localStorage.getItem('larpify_volume') || '0.85');
+    const fallback = androidNative ? '1' : '0.85';
+    const saved = parseFloat(localStorage.getItem('larpify_volume') || fallback);
     return Number.isFinite(saved) ? Math.min(1, Math.max(0, saved)) : 0.85;
   });
   const [isMuted, setIsMuted] = useState(false);
-  const [shuffle, setShuffle] = useState(false);
+  const [shuffle, setShuffleState] = useState(false);
   const [repeatMode, setRepeatMode] = useState('off'); // 'off' | 'all' | 'one'
 
   const [manualQueue, setManualQueue] = useState([]); // [{ uid, track }]
@@ -85,10 +110,51 @@ export function useAudioPlayer({ onPlayed } = {}) {
     manualQueue,
     contextTracks,
     contextIndex,
+    contextName,
+    volume,
+    isMuted,
     isPlaying,
+    playbackError,
   };
 
+  const buildNativeQueuePayload = useCallback((overrides = {}) => {
+    const s = stateRef.current;
+    const mq = overrides.manualQueue ?? s.manualQueue;
+    const ctx = overrides.contextTracks ?? s.contextTracks;
+    const cIdx = overrides.contextIndex ?? s.contextIndex;
+    const cName = overrides.contextName ?? s.contextName;
+    const shuf = overrides.shuffle ?? s.shuffle;
+    const rep = overrides.repeatMode ?? s.repeatMode;
+    const vol = overrides.volume ?? s.volume;
+    const mut = overrides.muted ?? s.isMuted;
+
+    return {
+      manualQueue: (mq || []).map((item) => ({
+        uid: item.uid,
+        track: toCompactTrack(item.track),
+      })),
+      contextTrackIds: (ctx || []).map((t) => t.id),
+      contextIndex: cIdx,
+      contextName: cName || '',
+      shuffle: Boolean(shuf),
+      repeatMode: rep || 'off',
+      volume: vol,
+      muted: Boolean(mut),
+    };
+  }, []);
+
+  const syncNativeQueue = useCallback(
+    (overrides = {}) => {
+      if (!androidNative) return;
+      getLarpifyMediaPlugin()
+        .nativeSyncQueue(buildNativeQueuePayload(overrides))
+        .catch(() => {});
+    },
+    [androidNative, buildNativeQueuePayload]
+  );
+
   useEffect(() => {
+    if (androidNative) return;
     const audio = new Audio();
     audio.preload = 'auto';
     audio.volume = volume;
@@ -98,7 +164,96 @@ export function useAudioPlayer({ onPlayed } = {}) {
       audio.pause();
       audio.src = '';
     };
-  }, []);
+  }, [androidNative]);
+
+  useEffect(() => {
+    if (!androidNative) return;
+    const plugin = getLarpifyMediaPlugin();
+    let cancelled = false;
+    const handles = [];
+
+    const applyNativeSnapshot = (snap) => {
+      if (cancelled || !snap || typeof snap !== 'object') return;
+      const map = trackMapRef.current;
+      if (snap.active) {
+        nativeStartedRef.current = true;
+      }
+      if (snap.trackId && snap.track) {
+        const resolved = map?.get(snap.trackId) || snap.track;
+        setCurrentTrack(resolved);
+        setDuration(snap.duration || resolved.duration || 0);
+      }
+      if (typeof snap.isPlaying === 'boolean') {
+        setIsPlaying(snap.isPlaying);
+      }
+      if (typeof snap.currentTime === 'number') {
+        timeStore.set(snap.currentTime);
+      }
+      if (typeof snap.contextIndex === 'number') {
+        setContextIndex(snap.contextIndex);
+      }
+      if (Array.isArray(snap.manualQueue)) {
+        setManualQueue(
+          snap.manualQueue
+            .map((item) => ({
+              uid: item.uid,
+              track: map?.get(item.track?.id) || item.track,
+            }))
+            .filter((item) => item.track)
+        );
+      }
+      if (Array.isArray(snap.recentlyPlayed)) {
+        onPlayedRef.current?.(snap.recentlyPlayed);
+      }
+    };
+
+    const register = async () => {
+      try {
+        const h1 = await plugin.addListener('nativeState', applyNativeSnapshot);
+        const h2 = await plugin.addListener('nativePosition', (pos) => {
+          if (cancelled || !pos) return;
+          if (typeof pos.currentTime === 'number') timeStore.set(pos.currentTime);
+          if (typeof pos.duration === 'number' && pos.duration > 0) {
+            setDuration(pos.duration);
+          }
+        });
+        const h3 = await plugin.addListener('nativeError', (err) => {
+          if (cancelled || !err) return;
+          setIsPlaying(false);
+          setPlaybackError({
+            trackId: err.trackId,
+            title: err.title || 'Track',
+            message: err.message || 'Local audio file could not be played.',
+          });
+        });
+        if (cancelled) {
+          h1?.remove?.();
+          h2?.remove?.();
+          h3?.remove?.();
+        } else {
+          handles.push(h1, h2, h3);
+        }
+      } catch {
+        // ignore listener failure
+      }
+      plugin.nativeGetPlaybackState().then(applyNativeSnapshot).catch(() => {});
+    };
+
+    register();
+
+    const handleVisibility = () => {
+      if (!document.hidden) {
+        plugin.nativeGetPlaybackState().then(applyNativeSnapshot).catch(() => {});
+      }
+    };
+    document.addEventListener('visibilitychange', handleVisibility);
+
+    return () => {
+      cancelled = true;
+      document.removeEventListener('visibilitychange', handleVisibility);
+      handles.forEach((h) => h?.remove?.());
+    };
+  }, [androidNative, timeStore]);
 
   const clearPlaybackError = useCallback(() => {
     setPlaybackError(null);
@@ -126,14 +281,43 @@ export function useAudioPlayer({ onPlayed } = {}) {
   }, []);
 
   const loadAndPlayTrack = useCallback(
-    (track, { recordHistory = true, pushBackHistory = true } = {}) => {
-      const audio = audioRef.current;
-      if (!audio || !track) return;
+    (track, { recordHistory = true, pushBackHistory = true, queueOverrides = null } = {}) => {
+      if (!track) return;
 
       const prevTrack = stateRef.current.currentTrack;
       if (pushBackHistory && prevTrack && prevTrack.id !== track.id) {
         setHistoryStack((prev) => [prevTrack, ...prev].slice(0, 30));
       }
+
+      if (androidNative) {
+        nativeStartedRef.current = true;
+        endingGuardRef.current = false;
+        setPlaybackError(null);
+        setCurrentTrack(track);
+        timeStore.set(0);
+        setDuration(track.duration || 0);
+        setIsPlaying(true);
+
+        const payload = {
+          track: toCompactTrack(track),
+          ...buildNativeQueuePayload(queueOverrides || {}),
+        };
+        getLarpifyMediaPlugin()
+          .nativePlay(payload)
+          .catch((err) => {
+            setIsPlaying(false);
+            setPlaybackError({
+              trackId: track.id,
+              title: track.title,
+              filePath: track.filePath,
+              message: err?.message || 'Local audio file could not be played.',
+            });
+          });
+        return;
+      }
+
+      const audio = audioRef.current;
+      if (!audio) return;
 
       endingGuardRef.current = false;
       setPlaybackError(null);
@@ -164,7 +348,7 @@ export function useAudioPlayer({ onPlayed } = {}) {
           .catch(() => {});
       }
     },
-    [onPlayed, handlePlayPromise, timeStore]
+    [androidNative, buildNativeQueuePayload, onPlayed, handlePlayPromise, timeStore]
   );
 
   const retryCurrentTrack = useCallback(() => {
@@ -179,8 +363,10 @@ export function useAudioPlayer({ onPlayed } = {}) {
       if (!tracks || tracks.length === 0) return;
       let list = [...tracks];
       let idx = Math.max(0, Math.min(startIndex, list.length - 1));
+      let nextShuffle = stateRef.current.shuffle;
       if (forceShuffle) {
-        setShuffle(true);
+        setShuffleState(true);
+        nextShuffle = true;
         const first = list[idx];
         const rest = list.filter((_, i) => i !== idx);
         for (let i = rest.length - 1; i > 0; i--) {
@@ -193,13 +379,24 @@ export function useAudioPlayer({ onPlayed } = {}) {
       setContextTracks(list);
       setContextIndex(idx);
       setContextName(name);
-      loadAndPlayTrack(list[idx]);
+      loadAndPlayTrack(list[idx], {
+        queueOverrides: {
+          contextTracks: list,
+          contextIndex: idx,
+          contextName: name,
+          shuffle: nextShuffle,
+        },
+      });
     },
     [loadAndPlayTrack]
   );
 
   const next = useCallback(
     (fromAutoEnd = false) => {
+      if (androidNative && !fromAutoEnd && nativeStartedRef.current) {
+        getLarpifyMediaPlugin().nativeNext().catch(() => {});
+        return;
+      }
       const {
         currentTrack: cur,
         repeatMode: rep,
@@ -221,7 +418,7 @@ export function useAudioPlayer({ onPlayed } = {}) {
       if (mq.length > 0) {
         const [first, ...rest] = mq;
         setManualQueue(rest);
-        loadAndPlayTrack(first.track);
+        loadAndPlayTrack(first.track, { queueOverrides: { manualQueue: rest } });
         return;
       }
 
@@ -234,26 +431,30 @@ export function useAudioPlayer({ onPlayed } = {}) {
         let randIdx = Math.floor(Math.random() * ctx.length);
         if (randIdx === cIdx) randIdx = (cIdx + 1) % ctx.length;
         setContextIndex(randIdx);
-        loadAndPlayTrack(ctx[randIdx]);
+        loadAndPlayTrack(ctx[randIdx], { queueOverrides: { contextIndex: randIdx } });
         return;
       }
 
       const nextIdx = cIdx + 1;
       if (nextIdx < ctx.length) {
         setContextIndex(nextIdx);
-        loadAndPlayTrack(ctx[nextIdx]);
+        loadAndPlayTrack(ctx[nextIdx], { queueOverrides: { contextIndex: nextIdx } });
       } else if (rep === 'all' && ctx.length > 0) {
         setContextIndex(0);
-        loadAndPlayTrack(ctx[0]);
+        loadAndPlayTrack(ctx[0], { queueOverrides: { contextIndex: 0 } });
       } else {
         if (audio) audio.pause();
         setIsPlaying(false);
       }
     },
-    [loadAndPlayTrack, handlePlayPromise]
+    [androidNative, loadAndPlayTrack, handlePlayPromise]
   );
 
   const prev = useCallback(() => {
+    if (androidNative && nativeStartedRef.current) {
+      getLarpifyMediaPlugin().nativePrev().catch(() => {});
+      return;
+    }
     const audio = audioRef.current;
     const cur = stateRef.current.currentTrack;
     if (!cur || !audio) return;
@@ -286,7 +487,7 @@ export function useAudioPlayer({ onPlayed } = {}) {
       audio.currentTime = startSec;
       timeStore.set(0);
     }
-  }, [historyStack, loadAndPlayTrack, timeStore]);
+  }, [androidNative, historyStack, loadAndPlayTrack, timeStore]);
 
   useEffect(() => {
     const audio = audioRef.current;
@@ -378,7 +579,7 @@ export function useAudioPlayer({ onPlayed } = {}) {
   }, [next, timeStore]);
 
   useEffect(() => {
-    if (!('mediaSession' in navigator) || !currentTrack) return;
+    if (androidNative || !('mediaSession' in navigator) || !currentTrack) return;
     const art = coverUrl(currentTrack.coverId);
     navigator.mediaSession.metadata = new MediaMetadata({
       title: currentTrack.title,
@@ -390,12 +591,32 @@ export function useAudioPlayer({ onPlayed } = {}) {
     navigator.mediaSession.setActionHandler('pause', () => audioRef.current?.pause());
     navigator.mediaSession.setActionHandler('previoustrack', () => prev());
     navigator.mediaSession.setActionHandler('nexttrack', () => next(false));
-  }, [currentTrack, next, prev]);
+  }, [androidNative, currentTrack, next, prev]);
 
   const togglePlay = useCallback(() => {
-    const audio = audioRef.current;
     const cur = stateRef.current.currentTrack;
-    if (!audio || !cur) return;
+    if (!cur) return;
+
+    if (androidNative) {
+      if (playbackError && playbackError.trackId === cur.id) {
+        retryCurrentTrack();
+        return;
+      }
+      if (!nativeStartedRef.current) {
+        loadAndPlayTrack(cur, { recordHistory: false, pushBackHistory: false });
+        return;
+      }
+      const plugin = getLarpifyMediaPlugin();
+      if (stateRef.current.isPlaying) {
+        plugin.nativePause().catch(() => {});
+      } else {
+        plugin.nativeResume().catch(() => {});
+      }
+      return;
+    }
+
+    const audio = audioRef.current;
+    if (!audio) return;
     if (audio.paused) {
       if (playbackError && playbackError.trackId === cur.id) {
         retryCurrentTrack();
@@ -405,108 +626,160 @@ export function useAudioPlayer({ onPlayed } = {}) {
     } else {
       audio.pause();
     }
-  }, [playbackError, retryCurrentTrack, handlePlayPromise]);
+  }, [androidNative, playbackError, retryCurrentTrack, handlePlayPromise, loadAndPlayTrack]);
 
   const seek = useCallback(
     (seconds) => {
-      const audio = audioRef.current;
       const cur = stateRef.current.currentTrack;
-      if (!audio || !cur) return;
+      if (!cur) return;
+      if (androidNative) {
+        const maxDur = duration || cur.duration || 0;
+        const clamped = Math.max(0, maxDur > 0 ? Math.min(seconds, maxDur) : seconds);
+        timeStore.set(clamped);
+        getLarpifyMediaPlugin().nativeSeek({ seconds: clamped }).catch(() => {});
+        return;
+      }
+      const audio = audioRef.current;
+      if (!audio) return;
       const baseStart = cur.cueStart ?? 0;
       const maxDur = cur.duration || audio.duration || 0;
       const clamped = Math.max(0, Math.min(seconds, maxDur));
       audio.currentTime = baseStart + clamped;
       timeStore.set(clamped);
     },
-    [timeStore]
+    [androidNative, duration, timeStore]
   );
 
-  const setVolume = useCallback((val) => {
-    const clamped = Math.min(1, Math.max(0, val));
-    setVolumeState(clamped);
-    setIsMuted(clamped === 0);
-    localStorage.setItem('larpify_volume', String(clamped));
-    if (audioRef.current) {
-      audioRef.current.volume = clamped;
-      audioRef.current.muted = clamped === 0;
-    }
-  }, []);
+  const setVolume = useCallback(
+    (val) => {
+      const clamped = Math.min(1, Math.max(0, val));
+      setVolumeState(clamped);
+      setIsMuted(clamped === 0);
+      localStorage.setItem('larpify_volume', String(clamped));
+      if (androidNative) {
+        getLarpifyMediaPlugin()
+          .nativeSetVolume({ volume: clamped, muted: clamped === 0 })
+          .catch(() => {});
+      } else if (audioRef.current) {
+        audioRef.current.volume = clamped;
+        audioRef.current.muted = clamped === 0;
+      }
+    },
+    [androidNative]
+  );
 
   const toggleMute = useCallback(() => {
-    const audio = audioRef.current;
-    if (!audio) return;
-    const nextMuted = !isMuted;
+    const nextMuted = !stateRef.current.isMuted;
     setIsMuted(nextMuted);
-    audio.muted = nextMuted;
-  }, [isMuted]);
+    if (androidNative) {
+      getLarpifyMediaPlugin()
+        .nativeSetVolume({ volume: stateRef.current.volume, muted: nextMuted })
+        .catch(() => {});
+    } else if (audioRef.current) {
+      audioRef.current.muted = nextMuted;
+    }
+  }, [androidNative]);
+
+  const setShuffle = useCallback(
+    (updater) => {
+      const nextVal =
+        typeof updater === 'function' ? updater(stateRef.current.shuffle) : Boolean(updater);
+      setShuffleState(nextVal);
+      syncNativeQueue({ shuffle: nextVal });
+    },
+    [syncNativeQueue]
+  );
 
   const toggleRepeat = useCallback(() => {
-    setRepeatMode((prevMode) =>
-      prevMode === 'off' ? 'all' : prevMode === 'all' ? 'one' : 'off'
-    );
-  }, []);
+    const prevMode = stateRef.current.repeatMode;
+    const nextMode = prevMode === 'off' ? 'all' : prevMode === 'all' ? 'one' : 'off';
+    setRepeatMode(nextMode);
+    syncNativeQueue({ repeatMode: nextMode });
+  }, [syncNativeQueue]);
 
-  const playNext = useCallback((track) => {
-    if (!track) return;
-    setManualQueue((prev) => [{ uid: makeUid(), track }, ...prev]);
-  }, []);
+  const playNext = useCallback(
+    (track) => {
+      if (!track) return;
+      const nextMq = [{ uid: makeUid(), track }, ...stateRef.current.manualQueue];
+      setManualQueue(nextMq);
+      syncNativeQueue({ manualQueue: nextMq });
+    },
+    [syncNativeQueue]
+  );
 
-  const addToQueue = useCallback((track) => {
-    if (!track) return;
-    setManualQueue((prev) => [...prev, { uid: makeUid(), track }]);
-  }, []);
+  const addToQueue = useCallback(
+    (track) => {
+      if (!track) return;
+      const nextMq = [...stateRef.current.manualQueue, { uid: makeUid(), track }];
+      setManualQueue(nextMq);
+      syncNativeQueue({ manualQueue: nextMq });
+    },
+    [syncNativeQueue]
+  );
 
-  const removeFromQueue = useCallback((uid) => {
-    setManualQueue((prev) => prev.filter((item) => item.uid !== uid));
-  }, []);
+  const removeFromQueue = useCallback(
+    (uid) => {
+      const nextMq = stateRef.current.manualQueue.filter((item) => item.uid !== uid);
+      setManualQueue(nextMq);
+      syncNativeQueue({ manualQueue: nextMq });
+    },
+    [syncNativeQueue]
+  );
 
-  const moveQueueItem = useCallback((uid, direction) => {
-    setManualQueue((prev) => {
+  const moveQueueItem = useCallback(
+    (uid, direction) => {
+      const prev = stateRef.current.manualQueue;
       const idx = prev.findIndex((i) => i.uid === uid);
-      if (idx < 0) return prev;
+      if (idx < 0) return;
       const target = idx + direction;
-      if (target < 0 || target >= prev.length) return prev;
+      if (target < 0 || target >= prev.length) return;
       const copy = [...prev];
       const [item] = copy.splice(idx, 1);
       copy.splice(target, 0, item);
-      return copy;
-    });
-  }, []);
+      setManualQueue(copy);
+      syncNativeQueue({ manualQueue: copy });
+    },
+    [syncNativeQueue]
+  );
 
   const clearQueue = useCallback(() => {
     setManualQueue([]);
-  }, []);
+    syncNativeQueue({ manualQueue: [] });
+  }, [syncNativeQueue]);
 
   const shuffleUpcoming = useCallback(() => {
-    setManualQueue((prev) => {
-      if (prev.length < 2) return prev;
-      const copy = [...prev];
-      for (let i = copy.length - 1; i > 0; i--) {
-        const j = Math.floor(Math.random() * (i + 1));
-        [copy[i], copy[j]] = [copy[j], copy[i]];
-      }
-      return copy;
-    });
-  }, []);
+    const prev = stateRef.current.manualQueue;
+    if (prev.length < 2) return;
+    const copy = [...prev];
+    for (let i = copy.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [copy[i], copy[j]] = [copy[j], copy[i]];
+    }
+    setManualQueue(copy);
+    syncNativeQueue({ manualQueue: copy });
+  }, [syncNativeQueue]);
 
   const playQueueItem = useCallback(
     (uid) => {
-      const idx = manualQueue.findIndex((i) => i.uid === uid);
+      const mq = stateRef.current.manualQueue;
+      const idx = mq.findIndex((i) => i.uid === uid);
       if (idx < 0) return;
-      const picked = manualQueue[idx];
-      setManualQueue((prev) => prev.slice(idx + 1));
-      loadAndPlayTrack(picked.track);
+      const picked = mq[idx];
+      const rest = mq.slice(idx + 1);
+      setManualQueue(rest);
+      loadAndPlayTrack(picked.track, { queueOverrides: { manualQueue: rest } });
     },
-    [manualQueue, loadAndPlayTrack]
+    [loadAndPlayTrack]
   );
 
   const playContextItem = useCallback(
     (index) => {
-      if (index < 0 || index >= contextTracks.length) return;
+      const ctx = stateRef.current.contextTracks;
+      if (index < 0 || index >= ctx.length) return;
       setContextIndex(index);
-      loadAndPlayTrack(contextTracks[index]);
+      loadAndPlayTrack(ctx[index], { queueOverrides: { contextIndex: index } });
     },
-    [contextTracks, loadAndPlayTrack]
+    [loadAndPlayTrack]
   );
 
   const upcomingContext = useMemo(() => {

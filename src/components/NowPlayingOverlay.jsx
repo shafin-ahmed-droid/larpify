@@ -30,6 +30,7 @@ import {
 } from '../utils/format';
 
 export function NowPlayingOverlay({
+  closing = false,
   currentTrack,
   isPlaying,
   timeStore,
@@ -189,12 +190,14 @@ export function NowPlayingOverlay({
       role="dialog"
       aria-modal="true"
       aria-label={`Now Playing: ${currentTrack.title}`}
-      className="fixed inset-0 z-50 bg-[#070709] text-white flex flex-col overflow-hidden select-none pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]"
+      className={`fixed inset-0 z-50 bg-[#070709] text-white flex flex-col overflow-hidden select-none pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] ${
+        closing ? 'animate-overlay-out pointer-events-none' : 'animate-overlay-in'
+      }`}
     >
       {/* Ambient dynamic cover art backdrop */}
       {art && (
         <div
-          className="absolute inset-0 scale-125 opacity-32 blur-[90px] saturate-150 pointer-events-none"
+          className="absolute inset-0 scale-125 opacity-32 blur-[90px] saturate-150 pointer-events-none transition-all duration-700 ease-out"
           style={{
             backgroundImage: `url(${art})`,
             backgroundSize: 'cover',
@@ -269,9 +272,9 @@ export function NowPlayingOverlay({
             }
             aria-label="Toggle Lyrics"
             aria-pressed={mobilePane === 'lyrics'}
-            className={`h-9 w-9 rounded-full flex items-center justify-center border transition-colors ${
+            className={`h-9 w-9 rounded-full flex items-center justify-center border transition-all duration-200 active:scale-95 ${
               mobilePane === 'lyrics'
-                ? 'bg-white text-black border-white'
+                ? 'bg-white text-black border-white shadow'
                 : 'bg-white/[0.08] text-white/80 border-white/[0.08]'
             }`}
           >
@@ -284,9 +287,9 @@ export function NowPlayingOverlay({
             }
             aria-label="Toggle Queue"
             aria-pressed={mobilePane === 'queue'}
-            className={`h-9 w-9 rounded-full flex items-center justify-center border transition-colors ${
+            className={`h-9 w-9 rounded-full flex items-center justify-center border transition-all duration-200 active:scale-95 ${
               mobilePane === 'queue'
-                ? 'bg-white text-black border-white'
+                ? 'bg-white text-black border-white shadow'
                 : 'bg-white/[0.08] text-white/80 border-white/[0.08]'
             }`}
           >
@@ -304,15 +307,20 @@ export function NowPlayingOverlay({
       {/* MOBILE STAGE (< lg): Clean single focused view at a time */}
       <div className="relative z-10 flex-1 min-h-0 flex flex-col lg:hidden px-6 pb-5">
         {mobilePane === 'player' ? (
-          <div className="flex-1 flex flex-col justify-between max-w-[400px] w-full mx-auto py-2">
+          <div
+            key="mobile-player"
+            className="flex-1 flex flex-col justify-between max-w-[400px] w-full mx-auto py-2 animate-pane-fade"
+          >
             {/* Artwork */}
             <div className="flex-1 flex items-center justify-center py-2">
-              <CoverArt
-                coverId={currentTrack.coverId}
-                alt={currentTrack.album}
-                className="w-[min(76vw,320px)] h-[min(76vw,320px)] rounded-2xl shadow-[0_24px_64px_rgba(0,0,0,0.65)] ring-1 ring-white/15"
-                iconSize={68}
-              />
+              <div key={currentTrack.id} className="animate-art-swap">
+                <CoverArt
+                  coverId={currentTrack.coverId}
+                  alt={currentTrack.album}
+                  className="w-[min(76vw,320px)] h-[min(76vw,320px)] rounded-2xl shadow-[0_24px_64px_rgba(0,0,0,0.65)] ring-1 ring-white/15"
+                  iconSize={68}
+                />
+              </div>
             </div>
 
             {/* Track Info + Controls */}
@@ -456,7 +464,7 @@ export function NowPlayingOverlay({
                 <button
                   type="button"
                   onClick={() => setMobilePane('lyrics')}
-                  className="px-3 py-1.5 rounded-full bg-white/[0.06] hover:bg-white/[0.12] text-white/75 flex items-center gap-1.5"
+                  className="px-3 py-1.5 rounded-full bg-white/[0.06] hover:bg-white/[0.12] active:scale-95 text-white/75 flex items-center gap-1.5 transition-all duration-150"
                 >
                   <MessageSquareQuote size={13} />
                   <span>Lyrics</span>
@@ -467,7 +475,7 @@ export function NowPlayingOverlay({
                 <button
                   type="button"
                   onClick={() => setMobilePane('queue')}
-                  className="px-3 py-1.5 rounded-full bg-white/[0.06] hover:bg-white/[0.12] text-white/75 flex items-center gap-1.5"
+                  className="px-3 py-1.5 rounded-full bg-white/[0.06] hover:bg-white/[0.12] active:scale-95 text-white/75 flex items-center gap-1.5 transition-all duration-150"
                 >
                   <ListMusic size={13} />
                   <span>
@@ -479,7 +487,10 @@ export function NowPlayingOverlay({
           </div>
         ) : (
           /* Mobile Lyrics or Queue full view */
-          <div className="flex-1 min-h-0 flex flex-col max-w-[520px] w-full mx-auto gap-3">
+          <div
+            key={mobilePane}
+            className="flex-1 min-h-0 flex flex-col max-w-[520px] w-full mx-auto gap-3 animate-pane-fade"
+          >
             {/* Compact mini player bar to return to artwork or pause/play */}
             <div className="flex items-center justify-between gap-3 p-2.5 rounded-2xl bg-white/[0.07] border border-white/[0.08] shrink-0">
               <button
@@ -558,12 +569,14 @@ export function NowPlayingOverlay({
       <div className="hidden lg:grid relative z-10 flex-1 min-h-0 max-w-6xl w-full mx-auto px-10 py-3 grid-cols-2 gap-14 items-center">
         {/* Left: Cover, Metadata, Controls */}
         <div className="flex flex-col items-start max-w-[440px] w-full mx-auto">
-          <CoverArt
-            coverId={currentTrack.coverId}
-            alt={currentTrack.album}
-            className="w-[340px] h-[340px] rounded-2xl shadow-[0_30px_80px_rgba(0,0,0,0.7)] ring-1 ring-white/15 mb-5"
-            iconSize={72}
-          />
+          <div key={currentTrack.id} className="animate-art-swap mb-5">
+            <CoverArt
+              coverId={currentTrack.coverId}
+              alt={currentTrack.album}
+              className="w-[340px] h-[340px] rounded-2xl shadow-[0_30px_80px_rgba(0,0,0,0.7)] ring-1 ring-white/15"
+              iconSize={72}
+            />
+          </div>
 
           <div className="w-full flex items-start justify-between gap-3 mb-3">
             <div className="min-w-0 flex-1">
@@ -813,39 +826,41 @@ export function NowPlayingOverlay({
 
         {/* Right: Lyrics or Queue Glass Pane */}
         <div className="h-[530px] rounded-2xl border border-white/[0.1] bg-black/35 backdrop-blur-2xl flex flex-col overflow-hidden">
-          {desktopTab === 'lyrics' ? (
-            <LyricsBody
-              track={currentTrack}
-              timeStore={timeStore}
-              onSeek={onSeek}
-              overlayDark
-            />
-          ) : (
-            <QueueBody
-              currentTrack={currentTrack}
-              isPlaying={isPlaying}
-              playbackError={playbackError}
-              manualQueue={manualQueue}
-              upcomingContext={upcomingContext}
-              contextName={contextName}
-              onPlayQueueItem={onPlayQueueItem}
-              onRemoveFromQueue={onRemoveFromQueue}
-              onMoveQueueItem={onMoveQueueItem}
-              onClearQueue={onClearQueue}
-              onShuffleUpcoming={onShuffleUpcoming}
-              onSaveQueueAsPlaylist={onSaveQueueAsPlaylist}
-              onPlayContextItem={onPlayContextItem}
-              onOpenAlbum={(id) => {
-                onOpenAlbum(id);
-                onClose();
-              }}
-              onOpenArtist={(id) => {
-                onOpenArtist?.(id);
-                onClose();
-              }}
-              overlayDark
-            />
-          )}
+          <div key={desktopTab} className="flex-1 min-h-0 flex flex-col animate-pane-fade">
+            {desktopTab === 'lyrics' ? (
+              <LyricsBody
+                track={currentTrack}
+                timeStore={timeStore}
+                onSeek={onSeek}
+                overlayDark
+              />
+            ) : (
+              <QueueBody
+                currentTrack={currentTrack}
+                isPlaying={isPlaying}
+                playbackError={playbackError}
+                manualQueue={manualQueue}
+                upcomingContext={upcomingContext}
+                contextName={contextName}
+                onPlayQueueItem={onPlayQueueItem}
+                onRemoveFromQueue={onRemoveFromQueue}
+                onMoveQueueItem={onMoveQueueItem}
+                onClearQueue={onClearQueue}
+                onShuffleUpcoming={onShuffleUpcoming}
+                onSaveQueueAsPlaylist={onSaveQueueAsPlaylist}
+                onPlayContextItem={onPlayContextItem}
+                onOpenAlbum={(id) => {
+                  onOpenAlbum(id);
+                  onClose();
+                }}
+                onOpenArtist={(id) => {
+                  onOpenArtist?.(id);
+                  onClose();
+                }}
+                overlayDark
+              />
+            )}
+          </div>
         </div>
       </div>
     </div>

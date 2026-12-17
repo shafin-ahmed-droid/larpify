@@ -47,7 +47,7 @@ export function AlbumsGridView({
         {albums.map((alb) => (
           <div
             key={alb.id}
-            className="group relative p-3 rounded-2xl bg-[var(--bg-surface-subtle)] hover:bg-[var(--bg-surface-hover)] border border-[var(--border-subtle)] transition-colors"
+            className="group relative p-3 rounded-2xl bg-[var(--bg-surface-subtle)] hover:bg-[var(--bg-surface-hover)] active:scale-[0.98] border border-[var(--border-subtle)] transition-all duration-200"
           >
             <button
               type="button"
@@ -59,7 +59,7 @@ export function AlbumsGridView({
                 <CoverArt
                   coverId={alb.coverId}
                   alt={alb.title}
-                  className="w-full h-full rounded-xl"
+                  className="w-full h-full rounded-xl transition-transform duration-300 ease-out group-hover:scale-[1.04]"
                   iconSize={34}
                 />
               </div>

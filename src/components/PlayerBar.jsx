@@ -158,7 +158,7 @@ export function PlayerBar({
                 type="button"
                 onClick={onOpenExpanded}
                 aria-label={`Open Now Playing for ${currentTrack.title}`}
-                className="flex items-center gap-2.5 min-w-0 flex-1 text-left"
+                className="flex items-center gap-2.5 min-w-0 flex-1 text-left active:scale-[0.985] transition-transform duration-150"
               >
                 <CoverArt
                   coverId={currentTrack.coverId}
@@ -189,7 +189,7 @@ export function PlayerBar({
                 <button
                   onClick={onTogglePlay}
                   aria-label={isPlaying ? 'Pause' : 'Play'}
-                  className="w-9 h-9 rounded-full btn-primary flex items-center justify-center shadow"
+                  className="w-9 h-9 rounded-full btn-primary flex items-center justify-center shadow active:scale-90 transition-transform duration-150"
                 >
                   {isPlaying ? (
                     <Pause size={16} fill="currentColor" />

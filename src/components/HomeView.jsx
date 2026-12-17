@@ -253,7 +253,7 @@ export function HomeView({
               {quickCards.map((card) => (
                 <div
                   key={card.key}
-                  className="group relative flex items-center p-1.5 sm:p-2 rounded-xl bg-[var(--bg-surface)] hover:bg-[var(--bg-surface-hover)] border border-[var(--border-subtle)] transition-colors overflow-hidden"
+                  className="group relative flex items-center p-1.5 sm:p-2 rounded-xl bg-[var(--bg-surface)] hover:bg-[var(--bg-surface-hover)] active:scale-[0.98] border border-[var(--border-subtle)] transition-all duration-150 overflow-hidden"
                 >
                   <button
                     type="button"
@@ -318,7 +318,7 @@ export function HomeView({
               {albums.map((alb) => (
                 <div
                   key={alb.id}
-                  className="group relative p-3 rounded-2xl bg-[var(--bg-surface-subtle)] hover:bg-[var(--bg-surface-hover)] border border-[var(--border-subtle)] transition-colors"
+                  className="group relative p-3 rounded-2xl bg-[var(--bg-surface-subtle)] hover:bg-[var(--bg-surface-hover)] active:scale-[0.98] border border-[var(--border-subtle)] transition-all duration-200"
                 >
                   <button
                     type="button"
@@ -330,7 +330,7 @@ export function HomeView({
                       <CoverArt
                         coverId={alb.coverId}
                         alt={alb.title}
-                        className="w-full h-full rounded-xl"
+                        className="w-full h-full rounded-xl transition-transform duration-300 ease-out group-hover:scale-[1.04]"
                         iconSize={34}
                       />
                     </div>

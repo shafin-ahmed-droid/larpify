@@ -71,12 +71,12 @@ export function PlaylistFormModal({
       aria-modal="true"
       aria-label={isEdit ? 'Edit Playlist' : 'New Playlist'}
       onClick={onClose}
-      className="fixed inset-0 z-50 bg-[var(--bg-backdrop)] backdrop-blur-sm flex items-center justify-center p-4"
+      className="fixed inset-0 z-50 bg-[var(--bg-backdrop)] backdrop-blur-sm flex items-center justify-center p-4 animate-backdrop-in"
     >
       <div
         onClick={(e) => e.stopPropagation()}
         style={{ boxShadow: 'var(--shadow-elevated)' }}
-        className="w-full max-w-md rounded-2xl bg-[var(--bg-modal)] border border-[var(--border-strong)] p-6"
+        className="w-full max-w-md rounded-2xl bg-[var(--bg-modal)] border border-[var(--border-strong)] p-6 animate-modal-in"
       >
         <div className="flex items-center justify-between mb-4">
           <h2 className="text-lg font-semibold text-[var(--text-primary)]">
@@ -210,12 +210,12 @@ export function AddSongsModal({ open, playlist, tracks, onClose, onAddTracks }) 
       aria-modal="true"
       aria-label={`Add songs to ${playlist.name}`}
       onClick={onClose}
-      className="fixed inset-0 z-50 bg-[var(--bg-backdrop)] backdrop-blur-sm flex items-center justify-center p-4"
+      className="fixed inset-0 z-50 bg-[var(--bg-backdrop)] backdrop-blur-sm flex items-center justify-center p-4 animate-backdrop-in"
     >
       <div
         onClick={(e) => e.stopPropagation()}
         style={{ boxShadow: 'var(--shadow-elevated)' }}
-        className="w-full max-w-lg rounded-2xl bg-[var(--bg-modal)] border border-[var(--border-strong)] flex flex-col max-h-[80vh]"
+        className="w-full max-w-lg rounded-2xl bg-[var(--bg-modal)] border border-[var(--border-strong)] flex flex-col max-h-[80vh] animate-modal-in"
       >
         <div className="px-5 py-4 border-b border-[var(--border-subtle)] flex items-center justify-between">
           <div>
@@ -408,12 +408,12 @@ export function LocalSourcesModal({
       aria-modal="true"
       aria-label="Local Music Sources"
       onClick={onClose}
-      className="fixed inset-0 z-50 bg-[var(--bg-backdrop)] backdrop-blur-sm flex items-center justify-center p-4"
+      className="fixed inset-0 z-50 bg-[var(--bg-backdrop)] backdrop-blur-sm flex items-center justify-center p-4 animate-backdrop-in"
     >
       <div
         onClick={(e) => e.stopPropagation()}
         style={{ boxShadow: 'var(--shadow-elevated)' }}
-        className="w-full max-w-xl rounded-2xl bg-[var(--bg-modal)] border border-[var(--border-strong)] flex flex-col max-h-[85vh]"
+        className="w-full max-w-xl rounded-2xl bg-[var(--bg-modal)] border border-[var(--border-strong)] flex flex-col max-h-[85vh] animate-modal-in"
       >
         <div className="px-6 py-4 border-b border-[var(--border-subtle)] flex items-center justify-between">
           <div>
@@ -660,12 +660,12 @@ export function ConfirmDeleteModal({ playlist, onClose, onConfirm }) {
       aria-modal="true"
       aria-label="Confirm delete playlist"
       onClick={onClose}
-      className="fixed inset-0 z-50 bg-[var(--bg-backdrop)] backdrop-blur-sm flex items-center justify-center p-4"
+      className="fixed inset-0 z-50 bg-[var(--bg-backdrop)] backdrop-blur-sm flex items-center justify-center p-4 animate-backdrop-in"
     >
       <div
         onClick={(e) => e.stopPropagation()}
         style={{ boxShadow: 'var(--shadow-elevated)' }}
-        className="w-full max-w-sm rounded-2xl bg-[var(--bg-modal)] border border-[var(--border-strong)] p-6"
+        className="w-full max-w-sm rounded-2xl bg-[var(--bg-modal)] border border-[var(--border-strong)] p-6 animate-modal-in"
       >
         <h2 className="text-base font-semibold text-[var(--text-primary)] mb-1.5">
           Delete playlist?
