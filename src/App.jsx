@@ -23,6 +23,7 @@ import {
 import { useAudioPlayer } from './hooks/useAudioPlayer';
 import { api } from './utils/api';
 import { coverUrl, extractAccentColor, pathBasename } from './utils/format';
+import { isAndroidNative } from './utils/platform';
 
 function LoadingSkeleton() {
   return (
@@ -63,6 +64,7 @@ export default function App() {
   const [loading, setLoading] = useState(true);
   const [scanning, setScanning] = useState(false);
   const [libraryError, setLibraryError] = useState(null);
+  const [hasAudioPermission, setHasAudioPermission] = useState(true);
 
   // Theme state ('dark' | 'light')
   const [theme, setTheme] = useState(() => {
@@ -126,6 +128,9 @@ export default function App() {
     setFolders(data.folders || []);
     setFiles(data.files || []);
     setRecentlyPlayed(data.recentlyPlayed || []);
+    if (typeof data.hasAudioPermission === 'boolean') {
+      setHasAudioPermission(data.hasAudioPermission);
+    }
   }, []);
 
   const loadBootstrap = useCallback(() => {
@@ -135,10 +140,12 @@ export default function App() {
       .bootstrap()
       .then((data) => {
         applyLibraryPayload(data);
-        api
-          .scan(false)
-          .then(applyLibraryPayload)
-          .catch(() => {});
+        if (!isAndroidNative()) {
+          api
+            .scan(false)
+            .then(applyLibraryPayload)
+            .catch(() => {});
+        }
       })
       .catch((err) => {
         setLibraryError(err.message || 'Could not load local music library.');
@@ -376,6 +383,101 @@ export default function App() {
     }
   };
 
+  const handleRequestAndroidPermission = async () => {
+    setScanning(true);
+    try {
+      const data = await api.requestAudioPermission();
+      if (data) {
+        applyLibraryPayload(data);
+        if (data.hasAudioPermission) {
+          showToast(`Found ${data.tracks?.length || 0} audio tracks`);
+        } else {
+          showToast('Audio permission denied. You can still pick files manually.');
+        }
+      }
+    } finally {
+      setScanning(false);
+    }
+  };
+
+  const handlePickAndroidFiles = async () => {
+    setScanning(true);
+    try {
+      const data = await api.pickAndroidFiles();
+      if (data && !data.canceled) {
+        applyLibraryPayload(data);
+        showToast('Audio files added');
+      }
+    } finally {
+      setScanning(false);
+    }
+  };
+
+  const handlePickAndroidFolder = async () => {
+    setScanning(true);
+    try {
+      const data = await api.pickAndroidFolder();
+      if (data && !data.canceled) {
+        applyLibraryPayload(data);
+        showToast('Folder added to library');
+      }
+    } finally {
+      setScanning(false);
+    }
+  };
+
+  // Android hardware back button bridge
+  useEffect(() => {
+    window.__larpifyBack = () => {
+      if (expandedPlayer) {
+        setExpandedPlayer(false);
+        return true;
+      }
+      if (playlistModal.open) {
+        setPlaylistModal((m) => ({ ...m, open: false }));
+        return true;
+      }
+      if (addSongsModal.open) {
+        setAddSongsModal({ open: false, playlist: null });
+        return true;
+      }
+      if (sourcesModalOpen) {
+        setSourcesModalOpen(false);
+        return true;
+      }
+      if (deleteTargetPlaylist) {
+        setDeleteTargetPlaylist(null);
+        return true;
+      }
+      if (mobileMenuOpen) {
+        setMobileMenuOpen(false);
+        return true;
+      }
+      if (rightPanel) {
+        setRightPanel(null);
+        return true;
+      }
+      if (historyIndex > 0) {
+        goBack();
+        return true;
+      }
+      return false;
+    };
+    return () => {
+      delete window.__larpifyBack;
+    };
+  }, [
+    expandedPlayer,
+    playlistModal.open,
+    addSongsModal.open,
+    sourcesModalOpen,
+    deleteTargetPlaylist,
+    mobileMenuOpen,
+    rightPanel,
+    historyIndex,
+    goBack,
+  ]);
+
   const handleToggleLike = async (trackId) => {
     const res = await api.toggleLike(trackId);
     setPlaylists(res.playlists);
@@ -607,6 +709,9 @@ export default function App() {
                 onOpenPlaylist={(id) => navigate({ type: 'playlist', id })}
                 onOpenSources={() => setSourcesModalOpen(true)}
                 onRescan={() => handleRescan(false)}
+                hasAudioPermission={hasAudioPermission}
+                onRequestAndroidPermission={handleRequestAndroidPermission}
+                onPickAndroidFiles={handlePickAndroidFiles}
                 onToggleLike={handleToggleLike}
                 onPlayNext={(t) => {
                   player.playNext(t);
@@ -678,6 +783,9 @@ export default function App() {
                 onPlayAlbum={playAlbum}
                 onOpenSources={() => setSourcesModalOpen(true)}
                 onRescan={() => handleRescan(false)}
+                hasAudioPermission={hasAudioPermission}
+                onRequestAndroidPermission={handleRequestAndroidPermission}
+                onPickAndroidFiles={handlePickAndroidFiles}
               />
             ) : activeRoute.type === 'artists' ? (
               <ArtistsGridView
@@ -689,6 +797,9 @@ export default function App() {
                 onPlayArtist={playArtist}
                 onOpenSources={() => setSourcesModalOpen(true)}
                 onRescan={() => handleRescan(false)}
+                hasAudioPermission={hasAudioPermission}
+                onRequestAndroidPermission={handleRequestAndroidPermission}
+                onPickAndroidFiles={handlePickAndroidFiles}
               />
             ) : activeRoute.type === 'artist' ? (
               <ArtistView
@@ -763,6 +874,9 @@ export default function App() {
                 onOpenAlbum={(id) => navigate({ type: 'album', id })}
                 onOpenArtist={(id) => navigate({ type: 'artist', id })}
                 onOpenLyrics={handleOpenLyricsForTrack}
+                hasAudioPermission={hasAudioPermission}
+                onRequestAndroidPermission={handleRequestAndroidPermission}
+                onPickAndroidFiles={handlePickAndroidFiles}
               />
             ) : activeRoute.type === 'songs' ? (
               <SongsView
@@ -800,6 +914,9 @@ export default function App() {
                 onOpenFolder={openFolderRoute}
                 onOpenSources={() => setSourcesModalOpen(true)}
                 onRescan={() => handleRescan(false)}
+                hasAudioPermission={hasAudioPermission}
+                onRequestAndroidPermission={handleRequestAndroidPermission}
+                onPickAndroidFiles={handlePickAndroidFiles}
               />
             ) : activeRoute.type === 'album' ? (
               <AlbumView
@@ -1036,6 +1153,10 @@ export default function App() {
         open={sourcesModalOpen}
         folders={folders}
         scanning={scanning}
+        hasAudioPermission={hasAudioPermission}
+        onRequestAndroidPermission={handleRequestAndroidPermission}
+        onPickAndroidFiles={handlePickAndroidFiles}
+        onPickAndroidFolder={handlePickAndroidFolder}
         onClose={() => setSourcesModalOpen(false)}
         onAddFolder={handleAddFolder}
         onRemoveFolder={handleRemoveFolder}

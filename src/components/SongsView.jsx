@@ -27,6 +27,9 @@ export function SongsView({
   onOpenFolder,
   onOpenSources,
   onRescan,
+  hasAudioPermission,
+  onRequestAndroidPermission,
+  onPickAndroidFiles,
 }) {
   const [sortBy, setSortBy] = useState('album'); // 'album' | 'title' | 'artist' | 'duration'
   const [filter, setFilter] = useState('');
@@ -58,6 +61,9 @@ export function SongsView({
         folders={folders}
         files={files}
         scanning={scanning}
+        hasAudioPermission={hasAudioPermission}
+        onRequestAndroidPermission={onRequestAndroidPermission}
+        onPickAndroidFiles={onPickAndroidFiles}
         onOpenSources={onOpenSources}
         onRescan={onRescan}
       />

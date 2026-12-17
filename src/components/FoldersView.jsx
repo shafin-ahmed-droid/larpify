@@ -14,6 +14,7 @@ import { TrackTable } from './TrackTable';
 import { EmptyLibraryState } from './EmptyState';
 import { buildFolderViewData } from '../utils/folders';
 import { formatTotalDuration } from '../utils/format';
+import { isAndroidNative } from '../utils/platform';
 
 export function FoldersView({
   folders,
@@ -40,8 +41,12 @@ export function FoldersView({
   onOpenAlbum,
   onOpenArtist,
   onOpenLyrics,
+  hasAudioPermission,
+  onRequestAndroidPermission,
+  onPickAndroidFiles,
 }) {
   const [includeNested, setIncludeNested] = useState(true);
+  const isAndroid = isAndroidNative();
 
   const data = useMemo(
     () => buildFolderViewData(folders, files, tracks, selectedFolderPath),
@@ -54,6 +59,9 @@ export function FoldersView({
         folders={folders}
         files={files}
         scanning={scanning}
+        hasAudioPermission={hasAudioPermission}
+        onRequestAndroidPermission={onRequestAndroidPermission}
+        onPickAndroidFiles={onPickAndroidFiles}
         onOpenSources={onOpenSources}
         onRescan={onRescan}
       />
@@ -194,15 +202,17 @@ export function FoldersView({
                           <Play size={13} fill="currentColor" className="ml-0.5" />
                         </button>
                       )}
-                      <button
-                        type="button"
-                        onClick={() => onRemoveFolder(root.path)}
-                        aria-label={`Remove watched folder ${root.name}`}
-                        title="Stop watching this folder"
-                        className="p-2 rounded-lg text-[var(--text-muted)] hover:text-red-400 hover:bg-red-500/10"
-                      >
-                        <Trash2 size={14} />
-                      </button>
+                      {(!isAndroid || root.path.startsWith('content://')) && (
+                        <button
+                          type="button"
+                          onClick={() => onRemoveFolder(root.path)}
+                          aria-label={`Remove watched folder ${root.name}`}
+                          title="Stop watching this folder"
+                          className="p-2 rounded-lg text-[var(--text-muted)] hover:text-red-400 hover:bg-red-500/10"
+                        >
+                          <Trash2 size={14} />
+                        </button>
+                      )}
                     </div>
                   </div>
                 ))}

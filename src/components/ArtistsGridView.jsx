@@ -12,6 +12,9 @@ export function ArtistsGridView({
   onPlayArtist,
   onOpenSources,
   onRescan,
+  hasAudioPermission,
+  onRequestAndroidPermission,
+  onPickAndroidFiles,
 }) {
   const [filter, setFilter] = useState('');
   const [sortBy, setSortBy] = useState('name'); // 'name' | 'tracks' | 'albums'
@@ -44,6 +47,9 @@ export function ArtistsGridView({
         folders={folders}
         files={files}
         scanning={scanning}
+        hasAudioPermission={hasAudioPermission}
+        onRequestAndroidPermission={onRequestAndroidPermission}
+        onPickAndroidFiles={onPickAndroidFiles}
         onOpenSources={onOpenSources}
         onRescan={onRescan}
       />

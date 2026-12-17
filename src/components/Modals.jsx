@@ -16,6 +16,7 @@ import {
 } from 'lucide-react';
 import { CoverArt } from './Artwork';
 import { api } from '../utils/api';
+import { isAndroidNative } from '../utils/platform';
 
 export function PlaylistFormModal({
   open,
@@ -332,6 +333,10 @@ export function LocalSourcesModal({
   open,
   folders,
   scanning,
+  hasAudioPermission = true,
+  onRequestAndroidPermission,
+  onPickAndroidFiles,
+  onPickAndroidFolder,
   onClose,
   onAddFolder,
   onRemoveFolder,
@@ -342,7 +347,8 @@ export function LocalSourcesModal({
   const [dirState, setDirState] = useState(null);
   const [manualPath, setManualPath] = useState('');
   const [error, setError] = useState('');
-  const hasElectronPicker = Boolean(window.larpifyNative?.pickFolder);
+  const isAndroid = isAndroidNative();
+  const hasElectronPicker = !isAndroid && Boolean(window.larpifyNative?.pickFolder);
 
   const loadDirectory = async (dirPath = '') => {
     setError('');
@@ -429,6 +435,38 @@ export function LocalSourcesModal({
 
         <div className="p-6 space-y-5 overflow-y-auto">
           <div className="flex flex-wrap gap-2.5">
+            {isAndroid && (
+              <>
+                {!hasAudioPermission && onRequestAndroidPermission && (
+                  <button
+                    onClick={onRequestAndroidPermission}
+                    className="h-9 px-4 rounded-full btn-primary font-semibold text-[13px] flex items-center gap-2"
+                  >
+                    <Check size={15} />
+                    <span>Allow Audio Access</span>
+                  </button>
+                )}
+                <button
+                  onClick={onPickAndroidFolder}
+                  className={`h-9 px-4 rounded-full text-[13px] flex items-center gap-2 ${
+                    hasAudioPermission
+                      ? 'btn-primary font-semibold'
+                      : 'bg-[var(--bg-surface)] hover:bg-[var(--bg-surface-hover)] border border-[var(--border-subtle)] text-[var(--text-primary)] font-medium'
+                  }`}
+                >
+                  <FolderPlus size={15} />
+                  <span>Add Folder...</span>
+                </button>
+                <button
+                  onClick={onPickAndroidFiles}
+                  className="h-9 px-4 rounded-full bg-[var(--bg-surface)] hover:bg-[var(--bg-surface-hover)] border border-[var(--border-subtle)] text-[var(--text-primary)] text-[13px] font-medium flex items-center gap-2"
+                >
+                  <FileAudio size={15} />
+                  <span>Add Audio Files...</span>
+                </button>
+              </>
+            )}
+
             {hasElectronPicker && (
               <>
                 <button
@@ -448,22 +486,24 @@ export function LocalSourcesModal({
               </>
             )}
 
-            <button
-              onClick={() => {
-                if (!browsing) loadDirectory();
-                setBrowsing((v) => !v);
-              }}
-              className={`h-9 px-4 rounded-full text-[13px] font-medium flex items-center gap-2 border transition-colors ${
-                browsing
-                  ? 'bg-[var(--bg-surface-active)] text-[var(--text-primary)] border-[var(--border-strong)]'
-                  : hasElectronPicker
-                  ? 'bg-[var(--bg-surface)] hover:bg-[var(--bg-surface-hover)] text-[var(--text-secondary)] border-[var(--border-subtle)]'
-                  : 'btn-primary font-semibold border-transparent'
-              }`}
-            >
-              <Folder size={15} />
-              <span>{browsing ? 'Hide Folder Browser' : 'Browse Local Folders'}</span>
-            </button>
+            {!isAndroid && (
+              <button
+                onClick={() => {
+                  if (!browsing) loadDirectory();
+                  setBrowsing((v) => !v);
+                }}
+                className={`h-9 px-4 rounded-full text-[13px] font-medium flex items-center gap-2 border transition-colors ${
+                  browsing
+                    ? 'bg-[var(--bg-surface-active)] text-[var(--text-primary)] border-[var(--border-strong)]'
+                    : hasElectronPicker
+                    ? 'bg-[var(--bg-surface)] hover:bg-[var(--bg-surface-hover)] text-[var(--text-secondary)] border-[var(--border-subtle)]'
+                    : 'btn-primary font-semibold border-transparent'
+                }`}
+              >
+                <Folder size={15} />
+                <span>{browsing ? 'Hide Folder Browser' : 'Browse Local Folders'}</span>
+              </button>
+            )}
 
             <button
               onClick={() => onRescan(true)}
@@ -471,7 +511,7 @@ export function LocalSourcesModal({
               className="h-9 px-4 rounded-full bg-[var(--bg-surface)] hover:bg-[var(--bg-surface-hover)] border border-[var(--border-subtle)] text-[var(--text-primary)] text-[13px] font-medium flex items-center gap-2 disabled:opacity-40 ml-auto"
             >
               <RefreshCw size={14} className={scanning ? 'animate-spin' : ''} />
-              <span>{scanning ? 'Scanning...' : 'Deep Rescan'}</span>
+              <span>{scanning ? 'Scanning...' : isAndroid ? 'Rescan' : 'Deep Rescan'}</span>
             </button>
           </div>
 
@@ -551,22 +591,24 @@ export function LocalSourcesModal({
             </div>
           )}
 
-          <form onSubmit={handleManualAdd} className="flex gap-2">
-            <input
-              type="text"
-              value={manualPath}
-              onChange={(e) => setManualPath(e.target.value)}
-              aria-label="Local folder path"
-              placeholder="/path/to/your/music/folder"
-              className="flex-1 h-9 px-3.5 rounded-xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-[12.5px] font-mono-num text-[var(--text-primary)] placeholder:text-[var(--text-muted)] outline-none focus:border-[var(--border-strong)]"
-            />
-            <button
-              type="submit"
-              className="h-9 px-4 rounded-xl bg-[var(--bg-surface)] hover:bg-[var(--bg-surface-hover)] border border-[var(--border-subtle)] text-[12.5px] font-medium text-[var(--text-primary)]"
-            >
-              Add Path
-            </button>
-          </form>
+          {!isAndroid && (
+            <form onSubmit={handleManualAdd} className="flex gap-2">
+              <input
+                type="text"
+                value={manualPath}
+                onChange={(e) => setManualPath(e.target.value)}
+                aria-label="Local folder path"
+                placeholder="/path/to/your/music/folder"
+                className="flex-1 h-9 px-3.5 rounded-xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-[12.5px] font-mono-num text-[var(--text-primary)] placeholder:text-[var(--text-muted)] outline-none focus:border-[var(--border-strong)]"
+              />
+              <button
+                type="submit"
+                className="h-9 px-4 rounded-xl bg-[var(--bg-surface)] hover:bg-[var(--bg-surface-hover)] border border-[var(--border-subtle)] text-[12.5px] font-medium text-[var(--text-primary)]"
+              >
+                Add Path
+              </button>
+            </form>
+          )}
 
           {error && <p className="text-xs text-red-400">{error}</p>}
 

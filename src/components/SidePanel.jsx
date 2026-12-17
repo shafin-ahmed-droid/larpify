@@ -558,7 +558,7 @@ export function SidePanel({
   return (
     <aside
       aria-label={mode === 'queue' ? 'Play queue panel' : 'Lyrics panel'}
-      className="fixed right-0 top-0 bottom-[86px] xl:static xl:bottom-auto z-30 w-[330px] lg:w-[360px] shrink-0 xl:h-full bg-[var(--bg-panel)]/95 backdrop-blur-2xl border-l border-[var(--border-subtle)] shadow-[-20px_0_50px_rgba(0,0,0,0.45)] xl:shadow-none flex flex-col select-none"
+      className="fixed right-0 top-[env(safe-area-inset-top)] bottom-[calc(70px+env(safe-area-inset-bottom))] sm:bottom-[86px] xl:static xl:top-auto xl:bottom-auto z-30 w-full sm:w-[340px] lg:w-[360px] shrink-0 xl:h-full bg-[var(--bg-panel)]/95 backdrop-blur-2xl border-l border-[var(--border-subtle)] shadow-[-20px_0_50px_rgba(0,0,0,0.45)] xl:shadow-none flex flex-col select-none"
     >
       {/* Header segmented switcher */}
       <div className="h-[62px] px-4 border-b border-[var(--border-subtle)] flex items-center justify-between gap-2 shrink-0">

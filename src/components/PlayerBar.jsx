@@ -138,7 +138,87 @@ export function PlayerBar({
         </div>
       )}
 
-      <footer className="h-[86px] border-t border-[var(--border-subtle)] glass-panel px-3 sm:px-5 grid grid-cols-[minmax(0,1fr)_minmax(210px,1.25fr)_minmax(0,1fr)] items-center gap-2 sm:gap-4">
+      {/* Mobile compact player (< sm) */}
+      <footer className="sm:hidden border-t border-[var(--border-subtle)] glass-panel pb-[env(safe-area-inset-bottom)]">
+        <div
+          className="h-[2.5px] w-full overflow-hidden"
+          style={{ backgroundColor: 'var(--bg-scrubber-track)' }}
+        >
+          <div
+            className="h-full bg-[var(--accent)] transition-all"
+            style={{ width: `${progress}%` }}
+          />
+        </div>
+        <div className="h-[68px] px-3 flex items-center justify-between gap-2.5">
+          {currentTrack ? (
+            <>
+              <button
+                type="button"
+                onClick={onOpenExpanded}
+                aria-label={`Open Now Playing for ${currentTrack.title}`}
+                className="flex items-center gap-2.5 min-w-0 flex-1 text-left"
+              >
+                <CoverArt
+                  coverId={currentTrack.coverId}
+                  alt={currentTrack.album}
+                  className="w-11 h-11 rounded-lg ring-1 ring-[var(--border-strong)]"
+                  iconSize={18}
+                />
+                <div className="min-w-0 flex-1">
+                  <div className="text-[13px] font-semibold text-[var(--text-primary)] truncate">
+                    {currentTrack.title}
+                  </div>
+                  <div className="text-[11.5px] text-[var(--text-secondary)] truncate">
+                    {currentTrack.artist} · {currentTrack.album}
+                  </div>
+                </div>
+              </button>
+
+              <div className="flex items-center gap-1 shrink-0">
+                <button
+                  onClick={() => onToggleLike(currentTrack.id)}
+                  aria-label={isLiked ? 'Remove from Liked Songs' : 'Add to Liked Songs'}
+                  className={`p-2 rounded-full ${
+                    isLiked ? 'text-[var(--accent)]' : 'text-[var(--text-muted)]'
+                  }`}
+                >
+                  <Heart size={16} fill={isLiked ? 'currentColor' : 'none'} />
+                </button>
+                <button
+                  onClick={onTogglePlay}
+                  aria-label={isPlaying ? 'Pause' : 'Play'}
+                  className="w-9 h-9 rounded-full btn-primary flex items-center justify-center shadow"
+                >
+                  {isPlaying ? (
+                    <Pause size={16} fill="currentColor" />
+                  ) : (
+                    <Play size={16} fill="currentColor" className="ml-0.5" />
+                  )}
+                </button>
+                <button
+                  onClick={() => onTogglePanel('queue')}
+                  aria-label="Toggle Queue panel"
+                  className={`p-2 rounded-lg ${
+                    rightPanel === 'queue'
+                      ? 'text-[var(--accent)]'
+                      : 'text-[var(--text-secondary)]'
+                  }`}
+                >
+                  <ListMusic size={17} />
+                </button>
+              </div>
+            </>
+          ) : (
+            <div className="flex items-center gap-2.5 text-[var(--text-muted)] text-[12.5px]">
+              <ListMusic size={17} />
+              <span>Tap any local track to play</span>
+            </div>
+          )}
+        </div>
+      </footer>
+
+      {/* Desktop / Tablet player bar (>= sm) */}
+      <footer className="hidden sm:grid h-[86px] border-t border-[var(--border-subtle)] glass-panel px-3 sm:px-5 grid-cols-[minmax(0,1fr)_minmax(210px,1.25fr)_minmax(0,1fr)] items-center gap-2 sm:gap-4">
         {/* Left: Album Cover + Title + Artist & Album + Like */}
         <div className="flex items-center gap-2.5 sm:gap-3.5 min-w-0">
           {currentTrack ? (

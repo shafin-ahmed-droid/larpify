@@ -1,6 +1,6 @@
 {
   "name": "larpify",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "larpify — minimal dark-polished local music player inspired by Apple Music, Tidal, and Spotify",
   "private": true,
   "type": "module",
@@ -12,9 +12,12 @@
     "web": "npm run build && node server/cli.js",
     "start": "npm run build && electron .",
     "electron:dev": "LARPIFY_DEV=1 electron .",
-    "dist:win": "npm run build && npx --yes electron-builder@25 --win --publish never"
+    "dist:win": "npm run build && npx --yes electron-builder@25 --win --publish never",
+    "cap:sync": "npm run build && npx cap sync android"
   },
   "dependencies": {
+    "@capacitor/android": "^7.6.11",
+    "@capacitor/core": "^7.6.11",
     "express": "^4.21.2",
     "lucide-react": "^0.475.0",
     "music-metadata": "^10.6.3",
@@ -22,6 +25,7 @@
     "react-dom": "^19.0.0"
   },
   "devDependencies": {
+    "@capacitor/cli": "^7.6.11",
     "@tailwindcss/vite": "^4.0.9",
     "@vitejs/plugin-react": "^4.3.4",
     "electron": "^35.0.0",
@@ -44,14 +48,26 @@
       {
         "from": "build/win-bin",
         "to": "bin",
-        "filter": ["*.exe"]
+        "filter": [
+          "*.exe"
+        ]
       }
     ],
     "win": {
       "icon": "build/icon.ico",
       "target": [
-        { "target": "nsis", "arch": ["x64"] },
-        { "target": "portable", "arch": ["x64"] }
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "portable",
+          "arch": [
+            "x64"
+          ]
+        }
       ]
     },
     "nsis": {

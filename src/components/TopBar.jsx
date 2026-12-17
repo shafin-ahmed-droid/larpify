@@ -45,9 +45,9 @@ export function TopBar({
   }, [onFocusSearch]);
 
   return (
-    <header className="h-[62px] shrink-0 px-3 sm:px-6 flex items-center justify-between gap-2.5 sm:gap-3 border-b border-[var(--border-subtle)] glass-panel sticky top-0 z-20">
+    <header className="min-h-[62px] pt-[env(safe-area-inset-top)] shrink-0 px-3 sm:px-6 flex items-center justify-between gap-2 sm:gap-3 border-b border-[var(--border-subtle)] glass-panel sticky top-0 z-20">
       {/* Left: Mobile Menu + Back/Forward + Breadcrumb + Search Bar */}
-      <div className="flex items-center gap-2 sm:gap-2.5 flex-1 min-w-0">
+      <div className="flex items-center gap-1.5 sm:gap-2.5 flex-1 min-w-0">
         <button
           onClick={onOpenMobileMenu}
           aria-label="Open navigation menu"
@@ -56,7 +56,7 @@ export function TopBar({
           <Menu size={17} />
         </button>
 
-        <div className="flex items-center gap-1 shrink-0">
+        <div className="hidden sm:flex items-center gap-1 shrink-0">
           <button
             onClick={onBack}
             disabled={!canGoBack}

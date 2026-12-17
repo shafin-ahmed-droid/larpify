@@ -11,6 +11,9 @@ export function AlbumsGridView({
   onPlayAlbum,
   onOpenSources,
   onRescan,
+  hasAudioPermission,
+  onRequestAndroidPermission,
+  onPickAndroidFiles,
 }) {
   if (albums.length === 0) {
     return (
@@ -18,6 +21,9 @@ export function AlbumsGridView({
         folders={folders}
         files={files}
         scanning={scanning}
+        hasAudioPermission={hasAudioPermission}
+        onRequestAndroidPermission={onRequestAndroidPermission}
+        onPickAndroidFiles={onPickAndroidFiles}
         onOpenSources={onOpenSources}
         onRescan={onRescan}
       />

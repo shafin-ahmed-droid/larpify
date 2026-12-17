@@ -1,7 +1,7 @@
 import { FolderOpen, ListEnd, Play, Shuffle } from 'lucide-react';
 import { CoverArt } from './Artwork';
 import { TrackTable } from './TrackTable';
-import { formatAudioSpec, formatTotalDuration, pathDirname } from '../utils/format';
+import { coverUrl, formatAudioSpec, formatTotalDuration, pathDirname } from '../utils/format';
 
 export function AlbumView({
   album,
@@ -37,11 +37,11 @@ export function AlbumView({
   return (
     <div className="relative pb-12">
       {/* Ambient cover bloom */}
-      {album.coverId && (
+      {album.coverId && coverUrl(album.coverId) && (
         <div
           className="absolute inset-x-0 top-0 h-[340px] opacity-25 blur-3xl pointer-events-none"
           style={{
-            backgroundImage: `url(/api/cover/${encodeURIComponent(album.coverId)})`,
+            backgroundImage: `url(${coverUrl(album.coverId)})`,
             backgroundSize: 'cover',
             backgroundPosition: 'center',
           }}

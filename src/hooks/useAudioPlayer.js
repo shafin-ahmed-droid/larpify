@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { api } from '../utils/api';
 import { coverUrl } from '../utils/format';
+import { buildStreamUrl } from '../utils/platform';
 
 let uidCounter = 1;
 const makeUid = () => `q_${Date.now()}_${uidCounter++}`;
@@ -123,7 +124,7 @@ export function useAudioPlayer({ onPlayed } = {}) {
       } else {
         activeFilePathRef.current = track.filePath;
         pendingSeekRef.current = startSec > 0 ? startSec : null;
-        audio.src = `/api/stream/${encodeURIComponent(track.id)}`;
+        audio.src = buildStreamUrl(track.id);
         audio.load();
         handlePlayPromise(audio.play(), track);
       }
@@ -308,7 +309,7 @@ export function useAudioPlayer({ onPlayed } = {}) {
 
       let message = describeMediaError(audio.error?.code);
       try {
-        const probe = await fetch(`/api/stream/${encodeURIComponent(cur.id)}`, {
+        const probe = await fetch(buildStreamUrl(cur.id), {
           headers: { Range: 'bytes=0-0' },
         });
         if (!probe.ok) {

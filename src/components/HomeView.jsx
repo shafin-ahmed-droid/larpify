@@ -2,7 +2,7 @@ import { Play, Shuffle, Sparkles } from 'lucide-react';
 import { CoverArt, PlaylistCover } from './Artwork';
 import { EmptyLibraryState } from './EmptyState';
 import { TrackTable } from './TrackTable';
-import { formatAudioSpec, formatTotalDuration, getGreeting } from '../utils/format';
+import { coverUrl, formatAudioSpec, formatTotalDuration, getGreeting } from '../utils/format';
 
 export function HomeView({
   tracks,
@@ -28,6 +28,9 @@ export function HomeView({
   onOpenPlaylist,
   onOpenSources,
   onRescan,
+  hasAudioPermission,
+  onRequestAndroidPermission,
+  onPickAndroidFiles,
   onToggleLike,
   onPlayNext,
   onAddToQueue,
@@ -101,6 +104,9 @@ export function HomeView({
         folders={folders}
         files={files}
         scanning={scanning}
+        hasAudioPermission={hasAudioPermission}
+        onRequestAndroidPermission={onRequestAndroidPermission}
+        onPickAndroidFiles={onPickAndroidFiles}
         onOpenSources={onOpenSources}
         onRescan={onRescan}
       />
@@ -140,13 +146,11 @@ export function HomeView({
         {/* Featured Spotlight Hero */}
         {featuredAlbum && (
           <section className="relative overflow-hidden rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface-subtle)] p-5 sm:p-6 flex flex-col sm:flex-row items-start sm:items-center gap-6">
-            {featuredAlbum.coverId && (
+            {featuredAlbum.coverId && coverUrl(featuredAlbum.coverId) && (
               <div
                 className="absolute inset-0 opacity-20 blur-3xl scale-125 pointer-events-none"
                 style={{
-                  backgroundImage: `url(/api/cover/${encodeURIComponent(
-                    featuredAlbum.coverId
-                  )})`,
+                  backgroundImage: `url(${coverUrl(featuredAlbum.coverId)})`,
                   backgroundSize: 'cover',
                   backgroundPosition: 'center',
                 }}

@@ -1,0 +1,12 @@
+{
+  "appId": "com.larpify.app",
+  "appName": "larpify",
+  "webDir": "dist",
+  "server": {
+    "androidScheme": "http"
+  },
+  "android": {
+    "backgroundColor": "#08080a",
+    "allowMixedContent": true
+  }
+}

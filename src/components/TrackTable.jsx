@@ -301,7 +301,7 @@ export function TrackTable({
                 <button
                   onClick={(e) => openMenu(e, track)}
                   aria-label={`More options for ${track.title}`}
-                  className="p-1 rounded-full text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-surface-hover)] opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 focus-visible:opacity-100 transition-opacity"
+                  className="p-1 rounded-full text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-surface-hover)] opacity-75 sm:opacity-0 sm:group-hover:opacity-100 group-focus-within:opacity-100 focus-visible:opacity-100 transition-opacity"
                 >
                   <MoreHorizontal size={15} />
                 </button>

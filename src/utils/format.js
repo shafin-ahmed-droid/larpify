@@ -1,3 +1,5 @@
+import { buildCoverUrl } from './platform';
+
 export function formatTime(seconds) {
   if (!Number.isFinite(seconds) || seconds < 0) return '0:00';
   const whole = Math.floor(seconds);
@@ -34,7 +36,7 @@ export function formatAudioSpec(track) {
 }
 
 export function coverUrl(coverId) {
-  return coverId ? `/api/cover/${encodeURIComponent(coverId)}` : null;
+  return buildCoverUrl(coverId);
 }
 
 export function getGreeting() {

@@ -1,7 +1,7 @@
 import { ListEnd, Play, Shuffle } from 'lucide-react';
 import { ArtistAvatar, CoverArt } from './Artwork';
 import { TrackTable } from './TrackTable';
-import { formatTotalDuration } from '../utils/format';
+import { coverUrl, formatTotalDuration } from '../utils/format';
 
 export function ArtistView({
   artist,
@@ -35,11 +35,11 @@ export function ArtistView({
 
   return (
     <div className="relative pb-12">
-      {artist.coverId && (
+      {artist.coverId && coverUrl(artist.coverId) && (
         <div
           className="absolute inset-x-0 top-0 h-[320px] opacity-20 blur-3xl pointer-events-none"
           style={{
-            backgroundImage: `url(/api/cover/${encodeURIComponent(artist.coverId)})`,
+            backgroundImage: `url(${coverUrl(artist.coverId)})`,
             backgroundSize: 'cover',
             backgroundPosition: 'center',
           }}
